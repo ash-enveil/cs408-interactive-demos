@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>线性表操作可视化（顺序表 / 单链表 / 双向链表）</title>
+<style>
+  :root {
+    --bg: #0b1220; --panel: #131c2e; --panel2: #182338; --line: #26344f;
+    --ink: #e8eefc; --muted: #93a3c4; --accent: #4f8bff; --accent2: #33d6a6;
+    --warn: #ffb454; --danger: #ff6b6b; --cell: #1d2b46;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 26px 20px 60px; background: var(--bg); color: var(--ink);
+    font: 15px/1.7 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  .wrap { max-width: 1080px; margin: 0 auto; }
+  a.back { color: var(--muted); font-size: 13px; text-decoration: none; }
+  a.back:hover { color: var(--accent); }
+  h1 { margin: 10px 0 6px; font-size: 26px; letter-spacing: -.02em; }
+  .sub { margin: 0; color: var(--muted); font-size: 13.5px; }
+  .tabs { display: inline-flex; gap: 6px; margin: 18px 0 14px; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+  .tab { padding: 8px 16px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-size: 14px; font-weight: 600; cursor: pointer; }
+  .tab[aria-selected="true"] { color: #06121f; background: var(--accent2); }
+  .pane { padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); }
+  .pane[hidden] { display: none; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+  .btn { padding: 7px 13px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel2); color: var(--ink); font-size: 13px; cursor: pointer; }
+  .btn:hover { border-color: var(--accent); color: #cfe0ff; }
+  .btn.primary { border-color: transparent; background: var(--accent); color: #04101f; font-weight: 600; }
+  .btn.danger { border-color: #5b2b33; background: #2a1620; color: #ffb3b3; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .stat { margin-left: auto; color: var(--muted); font-size: 12.5px; }
+  .stat b { color: var(--accent2); }
+  .stage { padding: 18px 12px; border: 1px solid var(--line); border-radius: 12px; background: #0e1626; overflow-x: auto; }
+  .cells { display: flex; align-items: flex-end; gap: 6px; min-height: 92px; }
+  .cell { position: relative; width: 58px; padding: 10px 0 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--cell); text-align: center; font-weight: 700; transition: transform .18s, border-color .18s, background .18s; }
+  .cell small { display: block; margin-top: 4px; color: var(--muted); font-size: 10.5px; font-weight: 400; }
+  .cell.hot { border-color: var(--accent); background: #1b3355; transform: translateY(-6px); }
+  .cell.new { border-color: var(--accent2); background: #14352c; }
+  .cell.gone { border-color: var(--danger); background: #351c22; opacity: .55; }
+  .cell.bad { border-color: var(--danger); background: #351c22; }
+  .void { color: var(--muted); font-size: 13px; }
+  .log { margin-top: 14px; padding: 12px 14px; border-left: 3px solid var(--accent); border-radius: 0 10px 10px 0; background: #0f1a2d; font-size: 13.5px; }
+  .log b { color: var(--accent); }
+  .log .warn { color: var(--warn); }
+  .log .bad { color: var(--danger); }
+  svg { display: block; width: 100%; height: auto; }
+  .nodebox { fill: var(--cell); stroke: var(--line); }
+  .nodebox.hot { fill: #1b3355; stroke: var(--accent); }
+  .nodebox.new { fill: #14352c; stroke: var(--accent2); }
+  .nodebox.gone { fill: #351c22; stroke: var(--danger); }
+  .nodetext { fill: var(--ink); font-size: 15px; font-weight: 700; text-anchor: middle; }
+  .subtext { fill: var(--muted); font-size: 11px; text-anchor: middle; }
+  .link { fill: none; stroke: #557099; stroke-width: 2; marker-end: url(#arrow); }
+  .link.hot { stroke: var(--accent2); stroke-width: 2.6; }
+  .link.off { stroke: var(--danger); stroke-dasharray: 5 4; }
+  .lbl { fill: var(--accent2); font-size: 11px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; }
+  th { color: var(--muted); font-weight: 600; font-size: 12.5px; }
+  td.hot { color: var(--accent2); font-weight: 600; }
+  .hint { margin: 12px 0 0; color: var(--muted); font-size: 12.5px; }
+  .kbd { padding: 1px 6px; border: 1px solid var(--line); border-radius: 5px; font-size: 11.5px; }
+  footer { margin-top: 20px; color: var(--muted); font-size: 12px; line-height: 1.9; }
+  @media (max-width: 680px) {
+    body { padding: 18px 12px 44px; }
+    .cell { width: 46px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="index.html">← 返回演示导航</a>
+  <h1>线性表操作可视化</h1>
+  <p class="sub">顺序表的插入删除与元素移动、单链表指针改写、双向链表四指针一致 —— 一道题里的“先搬还是先跳”，在这里看得见。</p>
+
+  <div class="tabs" role="tablist" aria-label="选择线性表类型">
+    <button class="tab" role="tab" id="tabArray" aria-selected="true" aria-controls="paneArray" type="button">顺序表</button>
+    <button class="tab" role="tab" id="tabSll" aria-selected="false" aria-controls="paneSll" type="button">单链表</button>
+    <button class="tab" role="tab" id="tabDll" aria-selected="false" aria-controls="paneDll" type="button">双向链表</button>
+  </div>
+
+  <section class="pane" id="paneArray" role="tabpanel" aria-labelledby="tabArray">
+    <div class="bar">
+      <button class="btn primary" id="aInsert" type="button">在下标 2 插入 9</button>
+      <button class="btn" id="aDelete" type="button">删除下标 2</button>
+      <button class="btn danger" id="aBug" type="button">错误示范：正向复制</button>
+      <button class="btn" id="aStep" type="button">单步</button>
+      <button class="btn" id="aPlay" type="button">自动播放</button>
+      <button class="btn" id="aReset" type="button">重置</button>
+      <span class="stat">移动次数 <b id="aMoves">0</b> · 长度 <b id="aLen">0</b></span>
+    </div>
+    <div class="stage"><div class="cells" id="aCells"></div></div>
+    <div class="log" id="aLog">选择上面的操作开始：插入要从表尾往表头搬，删除要从被删位置往后搬。</div>
+    <p class="hint">
+      <span class="kbd">空格</span> 单步 · <span class="kbd">R</span> 重置（回到顺序表初始态）。插入平均移动 n/2 个元素、删除约 (n-1)/2，所以顺序表“查得快、改得慢”。
+    </p>
+  </section>
+
+  <section class="pane" id="paneSll" role="tabpanel" aria-labelledby="tabSll" hidden>
+    <div class="bar">
+      <button class="btn primary" id="sHead" type="button">头插 G</button>
+      <button class="btn" id="sTail" type="button">尾插 H</button>
+      <button class="btn" id="sDel" type="button">删除第 3 个结点</button>
+      <button class="btn" id="sStep" type="button">单步</button>
+      <button class="btn" id="sReset" type="button">重置</button>
+      <span class="stat">结点数 <b id="sLen">0</b> · 指针改写 <b id="sPtrs">0</b></span>
+    </div>
+    <div class="stage"><svg id="sSvg" viewBox="0 0 900 200" role="img" aria-label="单链表结构图"></svg></div>
+    <div class="log" id="sLog">单链表插入顺序是“先接新结点的 next，再改前驱的 next”，反过来就把后面整串断了。</div>
+    <p class="hint">尾插需要先找尾（O(n)），头插 O(1)；删除第 i 个要走到 i-1 个结点，改一次 next。</p>
+  </section>
+
+  <section class="pane" id="paneDll" role="tabpanel" aria-labelledby="tabDll" hidden>
+    <div class="bar">
+      <button class="btn primary" id="dIns" type="button">在 C 之后插入 X</button>
+      <button class="btn" id="dDel" type="button">删除 C</button>
+      <button class="btn" id="dStep" type="button">单步</button>
+      <button class="btn" id="dReset" type="button">重置</button>
+      <span class="stat">指针改写 <b id="dPtrs">0</b></span>
+    </div>
+    <div class="stage"><svg id="dSvg" viewBox="0 0 900 220" role="img" aria-label="双向链表结构图"></svg></div>
+    <div class="stage" style="margin-top:12px">
+      <table>
+        <thead><tr><th>结点</th><th>prior</th><th>next</th></tr></thead>
+        <tbody id="dTable"></tbody>
+      </table>
+    </div>
+    <div class="log" id="dLog">双向链表插入要改 4 个指针，删一个结点要改 2 个 —— 顺序错一步就会把自己指丢。</div>
+  </section>
+
+  <footer>
+    全部原生 JS 绘制，断网可用。配套练习：<a class="back" href="29-408真题专练.html">29 号 408 真题专练</a> 里「线性表」知识块 77 道题，考频最高的就是插入 / 删除时的移动方向与指针改写顺序。
+  </footer>
+</div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const tabs = [
+    ["tabArray", "paneArray"], ["tabSll", "paneSll"], ["tabDll", "paneDll"],
+  ];
+  function showTab(active) {
+    tabs.forEach(([tab, pane]) => {
+      const on = tab === active;
+      $(tab).setAttribute("aria-selected", String(on));
+      $(pane).hidden = !on;
+    });
+  }
+  tabs.forEach(([tab]) => $(tab).addEventListener("click", () => showTab(tab)));
+
+  /* ---------------- 顺序表 ---------------- */
+  const ARRAY_BASE = [3, 5, 7, 11, 13];
+  const arr = { cells: [], steps: [], index: 0, moves: 0, timer: null };
+
+  function arrSnapshot(cells, note, extra = {}) {
+    return Object.assign({ cells: cells.map((item) => Object.assign({}, item)), note, moves: arr.moves }, extra);
+  }
+
+  function arrBuildInsert(at, value) {
+    const steps = [];
+    let cells = ARRAY_BASE.map((v, i) => ({ v, state: "idle" }));
+    const len = cells.length;
+    arr.moves = 0;
+    steps.push(arrSnapshot(cells, `<b>准备</b>：在下标 ${at} 前插入 ${value}。长度 ${len}，从最后一个元素开始往后搬。`));
+    for (let i = len - 1; i >= at; i -= 1) {
+      cells[i + 1] = Object.assign({}, cells[i], { state: "hot", tag: "刚搬" });
+      arr.moves += 1;
+      steps.push(arrSnapshot(cells, `<b>搬第 ${i} 个</b>：data[${i + 1}] ← data[${i}]（移动 ${arr.moves} 次）。表尾往前搬，没人会被覆盖。`));
+    }
+    cells[at] = { v: value, state: "new", tag: "新" };
+    steps.push(arrSnapshot(cells, `<b>放新值</b>：data[${at}] ← ${value}，长度变成 ${cells.length}。这一步才算真正插入。`));
+    cells = cells.map((item) => Object.assign({}, item, { state: "idle", tag: "" }));
+    steps.push(arrSnapshot(cells, `<b>完成</b>：插入共移动 ${arr.moves} 次；最坏 ${len} 次，平均 n/2。`));
+    return steps;
+  }
+
+  function arrBuildDelete(at) {
+    const steps = [];
+    let cells = ARRAY_BASE.map((v, i) => ({ v, state: "idle" }));
+    const len = cells.length;
+    arr.moves = 0;
+    steps.push(arrSnapshot(cells, `<b>准备</b>：删掉下标 ${at} 的元素，后面的元素要整体前移。`));
+    cells[at] = Object.assign({}, cells[at], { state: "gone", tag: "要删" });
+    steps.push(arrSnapshot(cells, `<b>标记</b>：data[${at}] = ${cells[at].v} 被覆盖，先记住它。`));
+    for (let i = at + 1; i < len; i += 1) {
+      cells[i - 1] = Object.assign({}, cells[i], { state: "hot", tag: "前移" });
+      arr.moves += 1;
+      steps.push(arrSnapshot(cells, `<b>前移</b>：data[${i - 1}] ← data[${i}]（移动 ${arr.moves} 次）。删除必须从前往后搬，方向反了就把后面的值全抹成同一个。`));
+    }
+    cells.length = len - 1;
+    steps.push(arrSnapshot(cells, `<b>完成</b>：长度 ${cells.length}，共移动 ${arr.moves} 次（平均 (n-1)/2）。`));
+    return steps;
+  }
+
+  function arrBuildBug() {
+    const steps = [];
+    let cells = ARRAY_BASE.map((v, i) => ({ v, state: "idle" }));
+    const len = cells.length;
+    arr.moves = 0;
+    steps.push(arrSnapshot(cells, `<b>对照题</b>：如果把插入写成 for(j = ${2}; j &lt;= length; j++) data[j+1] = data[j]（从前往后复制），会怎样？`));
+    for (let i = 2; i < len; i += 1) {
+      cells[i + 1] = Object.assign({}, cells[i], { state: "bad", tag: "被覆盖" });
+      arr.moves += 1;
+      steps.push(arrSnapshot(cells, `<span class="bad">错在第 ${i} 步</span>：data[${i + 1}] ← data[${i}]，可 data[${i}] 在上一步已经被改过，等于把同一个值一路往后复制。`));
+    }
+    const badValue = ARRAY_BASE[2];
+    cells = cells.map((item, i) => Object.assign({}, item, { state: i >= 2 ? "bad" : "idle", tag: i >= 2 ? `全变 ${badValue}` : "" }));
+    steps.push(arrSnapshot(cells, `<span class="bad">结果</span>：下标 3 之后全变成 ${badValue}，原有数据全丢；循环最后还越界写到 data[length+1]。这就是“插入必须从后往前搬”的原因。`));
+    return steps;
+  }
+
+  function arrRender(step) {
+    $("aCells").innerHTML = step.cells.map((cell, i) => {
+      const cls = cell.state === "idle" ? "cell" : `cell ${cell.state}`;
+      return `<div class="${cls}">${cell.v}<small>${i}${cell.tag ? " · " + cell.tag : ""}</small></div>`;
+    }).join("") + `<div class="cell void" style="border-style:dashed">∅<small>${step.cells.length}</small></div>`;
+    $("aMoves").textContent = step.moves;
+    $("aLen").textContent = step.cells.length > ARRAY_BASE.length ? `${step.cells.length}（越界多写一格）` : step.cells.length;
+    $("aLog").innerHTML = step.note;
+  }
+
+  function arrLoad(steps) {
+    clearInterval(arr.timer);
+    arr.steps = steps;
+    arr.index = 0;
+    arrRender(arr.steps[0]);
+    $("aStep").disabled = steps.length <= 1;
+  }
+
+  function arrNext() {
+    if (arr.index >= arr.steps.length - 1) return false;
+    arr.index += 1;
+    arrRender(arr.steps[arr.index]);
+    return true;
+  }
+
+  $("aInsert").addEventListener("click", () => arrLoad(arrBuildInsert(2, 9)));
+  $("aDelete").addEventListener("click", () => arrLoad(arrBuildDelete(2)));
+  $("aBug").addEventListener("click", () => arrLoad(arrBuildBug()));
+  $("aStep").addEventListener("click", arrNext);
+  $("aPlay").addEventListener("click", () => {
+    clearInterval(arr.timer);
+    arr.timer = setInterval(() => { if (!arrNext()) clearInterval(arr.timer); }, 700);
+  });
+  $("aReset").addEventListener("click", () => {
+    clearInterval(arr.timer);
+    arr.moves = 0;
+    arrLoad([arrSnapshot(ARRAY_BASE.map((v) => ({ v, state: "idle" })), "已重置。选择操作开始演示。")]);
+  });
+
+  /* ---------------- 单链表 ---------------- */
+  const SLL_BASE = ["A", "B", "C", "D"];
+  const sll = { nodes: [], links: [], steps: [], index: 0, ptrs: 0, head: 0 };
+
+  function sllSnapshot(nodes, links, note, extra = {}) {
+    return Object.assign({
+      nodes: nodes.map((item) => Object.assign({}, item)),
+      links: links.map((item) => item.slice()),
+      note, ptrs: sll.ptrs, head: sll.head,
+    }, extra);
+  }
+
+  function sllDraw(step) {
+    const svg = $("sSvg");
+    const W = 900, y = 82, boxW = 92, boxH = 58, headRoom = 128;
+    const total = step.nodes.length;
+    const gap = total > 1 ? Math.min(86, (W - headRoom - total * boxW) / (total - 1)) : 86;
+    const startX = headRoom;
+    const pos = step.nodes.map((_, i) => startX + i * (boxW + gap));
+    let out = `<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#557099"/></marker></defs>`;
+    // head 指针
+    out += `<text x="26" y="${y + 5}" class="lbl">head</text>`;
+    out += `<path class="link hot" d="M68 ${y} L ${pos[0] - boxW / 2 - 4} ${y}" />`;
+    step.links.forEach(([from, to, label, hot]) => {
+      if (to < 0) return;
+      const x1 = pos[from] + boxW / 2, x2 = pos[to] - boxW / 2 - 2;
+      const cls = hot === "off" ? "link off" : hot ? "link hot" : "link";
+      out += `<path class="${cls}" d="M${x1} ${y} L${x2} ${y}" />`;
+      if (label) out += `<text x="${(x1 + x2) / 2}" y="${y - 12}" class="lbl" text-anchor="middle">${label}</text>`;
+    });
+    step.nodes.forEach((node, i) => {
+      out += `<rect class="nodebox ${node.state || ""}" x="${pos[i] - boxW / 2}" y="${y - boxH / 2}" width="${boxW}" height="${boxH}" rx="9" />`;
+      out += `<text class="nodetext" x="${pos[i]}" y="${y + 2}">${node.v}</text>`;
+      const last = i === step.nodes.length - 1;
+      out += `<text class="subtext" x="${pos[i]}" y="${y + 20}">${node.tag || (last ? "∅ 结尾" : "next")}</text>`;
+    });
+    out += `<text x="${W / 2}" y="${y + 66}" class="subtext">∅ 表示空指针（链表结束）</text>`;
+    svg.innerHTML = out;
+    $("sLen").textContent = step.nodes.length;
+    $("sPtrs").textContent = step.ptrs;
+    $("sLog").innerHTML = step.note;
+  }
+
+  function sllLoad(steps) {
+    sll.steps = steps;
+    sll.index = 0;
+    sllDraw(steps[0]);
+  }
+
+  function sllInsertHead(value) {
+    const steps = [];
+    let nodes = SLL_BASE.map((v) => ({ v, state: "idle" }));
+    let links = nodes.map((_, i) => [i, i + 1 < nodes.length ? i + 1 : -1]);
+    sll.ptrs = 0;
+    steps.push(sllSnapshot(nodes, links, `<b>现状</b>：head → A → B → C → D。头插要动两次指针，顺序不能反。`));
+    nodes = [{ v: value, state: "new", tag: "新结点" }].concat(nodes);
+    links = links.map(([from, to]) => [from + 1, to < 0 ? -1 : to + 1]);
+    links.unshift([0, 1, "①", true]);
+    sll.ptrs += 1;
+    steps.push(sllSnapshot(nodes, links, `<b>第 ① 步</b>：s.next = head，先让新结点接上原来的第一个结点 A。此时旧链还完整。`));
+    links[0] = [0, 1, "①", false];
+    sll.ptrs += 1;
+    steps.push(sllSnapshot(nodes, links, `<b>第 ② 步</b>：head = s，把头指针移到新结点。若先执行这句再找 head，就找不到 A 了 —— 这就是头插必须“先接后改”的原因。`));
+    steps.push(sllSnapshot(nodes, links, `<b>完成</b>：头插 O(1)，只改 2 个指针，不用搬元素。`));
+    return steps;
+  }
+
+  function sllInsertTail(value) {
+    const steps = [];
+    let nodes = SLL_BASE.map((v) => ({ v, state: "idle" }));
+    let links = nodes.map((_, i) => [i, i + 1 < nodes.length ? i + 1 : -1]);
+    sll.ptrs = 0;
+    steps.push(sllSnapshot(nodes, links, `<b>现状</b>：尾插要先找到尾结点，这一步是 O(n)。`));
+    for (let i = 0; i < nodes.length; i += 1) {
+      const marked = nodes.map((node, k) => Object.assign({}, node, { state: k === i ? "hot" : "idle" }));
+      steps.push(sllSnapshot(marked, links, `<b>找尾</b>：指针走到 ${nodes[i].v}，p.next ${i === nodes.length - 1 ? "为 ∅，它就是尾结点" : "不是 ∅，继续走"}。`));
+    }
+    nodes = nodes.concat([{ v: value, state: "new", tag: "新尾" }]);
+    const last = nodes.length - 2;
+    links[last] = [last, last + 1, "②", true];
+    sll.ptrs += 1;
+    steps.push(sllSnapshot(nodes, links, `<b>接上</b>：tail.next = s，把新结点挂到尾部。`));
+    links[last] = [last, last + 1];
+    steps.push(sllSnapshot(nodes, links, `<b>完成</b>：尾插 O(n)（找尾）+ O(1)（挂链）；若维护 tail 指针可降到 O(1)。`));
+    return steps;
+  }
+
+  function sllDelete(at) {
+    const steps = [];
+    let nodes = SLL_BASE.map((v) => ({ v, state: "idle" }));
+    let links = nodes.map((_, i) => [i, i + 1 < nodes.length ? i + 1 : -1]);
+    sll.ptrs = 0;
+    steps.push(sllSnapshot(nodes, links, `<b>现状</b>：要删第 ${at + 1} 个结点（${nodes[at].v}），得先走到它的前驱。`));
+    const marked = nodes.map((node, i) => Object.assign({}, node, { state: i === at - 1 ? "hot" : i === at ? "gone" : "idle" }));
+    steps.push(sllSnapshot(marked, links, `<b>定位</b>：p 停在第 ${at} 个结点 ${nodes[at - 1].v}（前驱），q = p.next 是要删的 ${nodes[at].v}。`));
+    links[at - 1] = [at - 1, at + 1 < nodes.length ? at + 1 : -1, "p→q.next", true];
+    sll.ptrs += 1;
+    steps.push(sllSnapshot(marked, links, `<b>断链</b>：p.next = q.next，让前驱直接指向被删结点的后继，${nodes[at].v} 就从链上摘下来了。`));
+    nodes = nodes.filter((_, i) => i !== at - 1 + 1);
+    links = nodes.map((_, i) => [i, i + 1 < nodes.length ? i + 1 : -1]);
+    steps.push(sllSnapshot(nodes, links, `<b>完成</b>：删除只改 1 个指针；但要 O(n) 定位前驱，这也是单链表“删除要前驱”的由来。`));
+    return steps;
+  }
+
+  $("sHead").addEventListener("click", () => sllLoad(sllInsertHead("G")));
+  $("sTail").addEventListener("click", () => sllLoad(sllInsertTail("H")));
+  $("sDel").addEventListener("click", () => sllLoad(sllDelete(2)));
+  $("sStep").addEventListener("click", () => {
+    if (sll.index >= sll.steps.length - 1) return;
+    sll.index += 1;
+    sllDraw(sll.steps[sll.index]);
+  });
+  $("sReset").addEventListener("click", () => {
+    sll.ptrs = 0;
+    const nodes = SLL_BASE.map((v) => ({ v, state: "idle" }));
+    const links = nodes.map((_, i) => [i, i + 1 < nodes.length ? i + 1 : -1]);
+    sllLoad([sllSnapshot(nodes, links, "已重置。选择头插 / 尾插 / 删除开始演示。")]);
+  });
+
+  /* ---------------- 双向链表 ---------------- */
+  const DLL_BASE = ["A", "B", "C", "D"];
+  const dll = { steps: [], index: 0, ptrs: 0 };
+
+  function dllSnapshot(nodes, note) {
+    return { nodes: nodes.map((item) => Object.assign({}, item)), note, ptrs: dll.ptrs };
+  }
+
+  function dllDraw(step) {
+    const svg = $("dSvg");
+    const W = 900, y = 105, boxW = 92, boxH = 56, gap = 60;
+    const total = step.nodes.length;
+    const startX = Math.max(80, (W - (total * boxW + (total - 1) * gap)) / 2);
+    const pos = step.nodes.map((_, i) => startX + i * (boxW + gap));
+    let out = `<defs><marker id="arrow2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#557099"/></marker><marker id="arrow2b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#33d6a6"/></marker></defs>`;
+    step.nodes.forEach((node, i) => {
+      out += `<rect class="nodebox ${node.state || ""}" x="${pos[i] - boxW / 2}" y="${y - boxH / 2}" width="${boxW}" height="${boxH}" rx="9" />`;
+      out += `<text class="nodetext" x="${pos[i]}" y="${y + 4}">${node.v}</text>`;
+      if (i < total - 1) {
+        const x1 = pos[i] + boxW / 2, x2 = pos[i + 1] - boxW / 2;
+        const hot = node.nextHot ? "hot" : "";
+        out += `<path class="link ${hot}" d="M${x1} ${y - 8} L${x2} ${y - 8}" />`;
+        out += `<text class="lbl" x="${(x1 + x2) / 2}" y="${y - 14}">next</text>`;
+        out += `<path class="link ${node.priorHot ? "hot" : ""}" d="M${x2} ${y + 10} L${x1} ${y + 10}" />`;
+        out += `<text class="lbl" x="${(x1 + x2) / 2}" y="${y + 26}">prior</text>`;
+      }
+    });
+    out += `<text x="${W / 2}" y="${y + 62}" class="subtext">上排 next：向后；下排 prior：向前。插入要同时补两条链。</text>`;
+    svg.innerHTML = out;
+    $("dPtrs").textContent = step.ptrs;
+    $("dLog").innerHTML = step.note;
+    const rows = step.nodes.map((node, i) => `<tr>
+      <td>${node.v}</td>
+      <td class="${node.priorHot ? "hot" : ""}">${i > 0 ? step.nodes[i - 1].v : "∅"}${node.priorHot ? "  ← 刚改" : ""}</td>
+      <td class="${node.nextHot ? "hot" : ""}">${i < step.nodes.length - 1 ? step.nodes[i + 1].v : "∅"}${node.nextHot ? "  ← 刚改" : ""}</td>
+    </tr>`).join("");
+    $("dTable").innerHTML = rows;
+  }
+
+  function dllLoad(steps) {
+    dll.steps = steps;
+    dll.index = 0;
+    dllDraw(steps[0]);
+  }
+
+  function dllInsertAfterC(value) {
+    const steps = [];
+    let nodes = DLL_BASE.map((v) => ({ v, state: "idle" }));
+    dll.ptrs = 0;
+    steps.push(dllSnapshot(nodes, `<b>准备</b>：在 C 之后插入 ${value}。共要改 4 个指针，顺序错一步就断链。`));
+    nodes = nodes.slice(0, 3).concat([{ v: value, state: "new" }], nodes.slice(3));
+    nodes[3] = Object.assign(nodes[3], { nextHot: true });
+    dll.ptrs += 1;
+    steps.push(dllSnapshot(nodes, `<b>①</b>：s.next = p.next（新结点先指向 D）。`));
+    nodes[2] = Object.assign(nodes[2], { nextHot: true });
+    dll.ptrs += 1;
+    steps.push(dllSnapshot(nodes, `<b>②</b>：p.next = s（C 指向新结点）。`));
+    nodes[4] = Object.assign(nodes[4], { priorHot: true });
+    dll.ptrs += 1;
+    steps.push(dllSnapshot(nodes, `<b>③</b>：D.prior = s（后继回指新结点）。`));
+    nodes[3] = Object.assign(nodes[3], { priorHot: true });
+    dll.ptrs += 1;
+    steps.push(dllSnapshot(nodes, `<b>④</b>：s.prior = p（新结点回指 C）。`));
+    nodes = nodes.map((node) => Object.assign(node, { state: "idle", nextHot: false, priorHot: false }));
+    steps.push(dllSnapshot(nodes, `<b>完成</b>：4 次指针改写。若先执行 ② 再执行 ①，p.next 已经变了，就找不到 D，插进去的结点和后半段失联。`));
+    return steps;
+  }
+
+  function dllDeleteC() {
+    const steps = [];
+    let nodes = DLL_BASE.map((v) => ({ v, state: "idle" }));
+    dll.ptrs = 0;
+    steps.push(dllSnapshot(nodes, `<b>准备</b>：删除 C。前后两段都要接上，否则 prior/next 会指向被删结点。`));
+    nodes[2] = Object.assign(nodes[2], { state: "gone" });
+    steps.push(dllSnapshot(nodes, `<b>标记</b>：记住 q = C，p = B，r = D。`));
+    nodes[1] = Object.assign(nodes[1], { nextHot: true });
+    dll.ptrs += 1;
+    steps.push(dllSnapshot(nodes, `<b>①</b>：B.next = D。`));
+    nodes[3] = Object.assign(nodes[3], { priorHot: true });
+    dll.ptrs += 1;
+    steps.push(dllSnapshot(nodes, `<b>②</b>：D.prior = B。`));
+    nodes = nodes.filter((node) => node.v !== "C").map((node) => Object.assign(node, { state: "idle", nextHot: false, priorHot: false }));
+    steps.push(dllSnapshot(nodes, `<b>完成</b>：删除改 2 个指针；双向链表能从后往前删，这是它相对单链表的价值（代价是每个结点多一个指针域）。`));
+    return steps;
+  }
+
+  $("dIns").addEventListener("click", () => dllLoad(dllInsertAfterC("X")));
+  $("dDel").addEventListener("click", () => dllLoad(dllDeleteC()));
+  $("dStep").addEventListener("click", () => {
+    if (dll.index >= dll.steps.length - 1) return;
+    dll.index += 1;
+    dllDraw(dll.steps[dll.index]);
+  });
+  $("dReset").addEventListener("click", () => {
+    dll.ptrs = 0;
+    dllLoad([dllSnapshot(DLL_BASE.map((v) => ({ v, state: "idle" })), "已重置。选择插入或删除开始演示。")]);
+  });
+
+  /* 初始化 */
+  arr.moves = 0;
+  arrLoad([arrSnapshot(ARRAY_BASE.map((v) => ({ v, state: "idle" })), "选择上面的操作开始：插入要从表尾往表头搬，删除要从被删位置往后搬。")]);
+  sll.ptrs = 0;
+  sllLoad([sllSnapshot(SLL_BASE.map((v) => ({ v, state: "idle" })), SLL_BASE.map((_, i) => [i, i + 1 < SLL_BASE.length ? i + 1 : -1]), "选择头插 / 尾插 / 删除开始演示。")]);
+  dllLoad([dllSnapshot(DLL_BASE.map((v) => ({ v, state: "idle" })), "选择插入或删除开始演示。")]);
+
+  document.addEventListener("keydown", (event) => {
+    if (event.target.matches("input, select, textarea")) return;
+    if (event.key === " " && !$("paneArray").hidden) {
+      event.preventDefault();
+      arrNext();
+    }
+    if (event.key === " " && !$("paneSll").hidden) {
+      event.preventDefault();
+      $("sStep").click();
+    }
+    if (event.key === " " && !$("paneDll").hidden) {
+      event.preventDefault();
+      $("dStep").click();
+    }
+    if (event.key.toUpperCase() === "R") $("aReset").click();
+  });
+</script>
+</body>
+</html>

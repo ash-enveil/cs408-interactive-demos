@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>交互演示 · 按科目章节整理</title>
+<meta name="description" content="408 考研交互式演示导航：按科目、章节、考点整理 28 个可视化演示，覆盖数据结构、计算机组成原理、操作系统、计算机网络。">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%232e6a4e'/><text x='16' y='22' font-size='11' fill='white' text-anchor='middle' font-family='sans-serif'>408</text></svg>">
+<style>
+  :root {
+    --bg: #f5f4ee; --surface: #fffdf8; --surface-2: #faf8f2;
+    --ink: #1b2320; --ink-2: #3c4741; --muted: #6d756a;
+    --line: #e4e1d6; --line-strong: #d5d1c4;
+    --green: #2e6a4e; --green-deep: #224f3a; --green-soft: #e9f1ea;
+    --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151916; --surface: #1c2220; --surface-2: #202724;
+      --ink: #eef1ec; --ink-2: #c9d0c7; --muted: #909a90;
+      --line: #2c3430; --line-strong: #3a443e;
+      --green: #5fa983; --green-deep: #8cc8a8; --green-soft: #22302a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.7 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+         -webkit-font-smoothing: antialiased; }
+  a { color: inherit; }
+  .container { width: min(940px, calc(100% - 40px)); margin-inline: auto; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+  .site-header { border-bottom: 1px solid var(--line); background: var(--bg); position: sticky; top: 0; z-index: 10; }
+  .header-inner { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 60px; }
+  .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+  .brand-mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: var(--green); color: #fff; font-size: 11px; font-weight: 700; }
+  .brand-title { font-size: 15px; font-weight: 700; }
+  .brand-caption { margin-left: 8px; padding-left: 10px; border-left: 1px solid var(--line-strong); color: var(--muted); font-size: 12px; font-weight: 400; }
+  .header-nav { display: flex; gap: 16px; font-size: 13px; }
+  .header-nav a { color: var(--muted); text-decoration: none; }
+  .header-nav a:hover { color: var(--green-deep); }
+
+  .hero { padding: 40px 0 4px; }
+  .eyebrow { margin: 0 0 10px; color: var(--green); font-size: 12px; font-weight: 700; letter-spacing: .12em; }
+  h1 { margin: 0 0 12px; font-size: clamp(26px, 3.6vw, 34px); letter-spacing: -.02em; line-height: 1.3; }
+  .lede { margin: 0; color: var(--ink-2); font-size: 14.5px; max-width: 600px; }
+
+  .toolbar { display: flex; align-items: center; gap: 10px; margin: 24px 0 8px; flex-wrap: wrap; }
+  .search { display: flex; align-items: center; gap: 8px; flex: 1 1 260px; height: 38px; padding: 0 12px;
+            border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); color: var(--muted); }
+  .search input { flex: 1; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: 13.5px; }
+  .search:focus-within { border-color: var(--green); box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 14%, transparent); }
+  .count { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+
+  .subject { margin: 14px 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+  .subject > summary { display: flex; align-items: center; gap: 12px; padding: 15px 18px; cursor: pointer; list-style: none; }
+  .subject > summary::-webkit-details-marker { display: none; }
+  .subject > summary:hover { background: var(--surface-2); }
+  .subject-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex: none; }
+  .subject-name { font-size: 15.5px; font-weight: 700; }
+  .subject-meta { margin-left: auto; color: var(--muted); font-size: 12.5px; }
+  .caret { width: 8px; height: 8px; border-right: 1.6px solid var(--muted); border-bottom: 1.6px solid var(--muted);
+           transform: rotate(45deg); transition: transform .18s ease; margin-right: 2px; flex: none; }
+  .subject[open] > summary .caret { transform: rotate(-135deg); }
+  .subject-body { padding: 0 18px 12px; }
+
+  .chapter { padding-top: 4px; }
+  .chapter + .chapter { border-top: 1px solid var(--line); }
+  .chapter-label { display: flex; align-items: center; gap: 8px; margin: 12px 0 6px; color: var(--muted);
+                   font-size: 12px; font-weight: 700; letter-spacing: .04em; }
+  .chapter-label::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+  .demo { display: flex; align-items: baseline; gap: 12px; padding: 9px 12px; margin: 2px 0; border-radius: 9px;
+          text-decoration: none; transition: background .15s ease; }
+  .demo:hover { background: var(--green-soft); }
+  .demo-no { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; flex: none; width: 26px; }
+  .demo-title { font-size: 14px; font-weight: 600; }
+  .demo-desc { color: var(--muted); font-size: 12.5px; }
+  .demo-go { margin-left: auto; color: var(--green-deep); font-size: 12.5px; flex: none; }
+  .demo:hover .demo-go { text-decoration: underline; }
+
+  .empty { padding: 34px 0; text-align: center; color: var(--muted); font-size: 13.5px; }
+  .more { display: flex; flex-wrap: wrap; gap: 16px; margin: 22px 0 0; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12.5px; }
+  .more a { color: var(--green-deep); text-decoration: none; }
+  .more a:hover { text-decoration: underline; }
+  footer { margin: 34px 0 44px; color: var(--muted); font-size: 12px; }
+
+  @media (max-width: 620px) {
+    .demo-desc { display: none; }
+    .header-nav .opt { display: none; }
+    .hero { padding: 28px 0 0; }
+  }
+</style>
+</head>
+<body>
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="../../index.html">
+      <span class="brand-mark">408</span><span class="brand-title">交互演示<span class="brand-caption">可视化</span></span>
+    </a>
+    <nav class="header-nav">
+      <a class="opt" href="../../index.html">知识点目录</a>
+      <a href="../../index.html#catalog">返回首页</a>
+    </nav>
+  </div>
+</header>
+
+<main class="container">
+  <section class="hero">
+    <p class="eyebrow">408 可视化</p>
+    <h1>一个考点，一个能动的演示。</h1>
+    <p class="lede">按科目和章节排好，点开就能看过程：动画、状态迁移、逐步计算。所有演示均可离线打开。</p>
+  </section>
+
+  <div class="toolbar">
+    <label class="search">
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
+      <span class="sr-only">搜索演示</span>
+      <input id="q" type="search" autocomplete="off" placeholder="搜索演示，如 排序 / Cache / TCP">
+    </label>
+    <span class="count" id="count"></span>
+  </div>
+
+  <div id="list"></div>
+  <p class="empty" id="empty" hidden>没有匹配的演示，换个关键词试试。</p>
+
+  <div class="more">
+    <span>配套工具：</span>
+    <a href="27-408选择题自测.html">选择题自测（2006 题）</a>
+    <a href="29-408真题专练.html">真题专练（86 题）</a>
+    <a href="28-408题库与考点可视化.html">题库与考点总览</a>
+  </div>
+</main>
+
+<footer class="container">408 考研可视化系列 · 演示为纯前端实现，可离线使用。</footer>
+
+<script>
+const CHAPTERS = {
+  "数据结构": ["线性表", "栈、队列与数组", "串", "树与二叉树", "图", "查找", "排序"],
+  "计算机组成原理": ["数据的表示与运算", "存储系统", "CPU 与流水线"],
+  "操作系统": ["进程与线程", "内存管理", "文件与磁盘"],
+  "计算机网络": ["数据链路层", "网络层", "传输层", "应用层"]
+};
+const demos = [
+  [1, "排序算法可视化", "数据结构", "排序", "比较、交换与复杂度对照", "01-排序算法可视化.html"],
+  [2, "二叉树遍历可视化", "数据结构", "树与二叉树", "前中后序与层次遍历的走位", "02-二叉树遍历可视化.html"],
+  [3, "TCP 三次握手与四次挥手", "计算机网络", "传输层", "状态迁移与报文交换顺序", "03-TCP三次握手四次挥手.html"],
+  [4, "子网划分计算器", "计算机网络", "网络层", "掩码、网段与可用主机数", "04-子网划分计算器.html"],
+  [5, "Cache 三种映射方式", "计算机组成原理", "存储系统", "直接、全相联与组相联的地址拆分", "05-Cache三种映射方式.html"],
+  [6, "页面置换算法", "操作系统", "内存管理", "OPT / FIFO / LRU 缺页对比", "06-页面置换算法.html"],
+  [7, "Dijkstra 最短路径", "数据结构", "图", "逐轮松弛与最短路径树", "07-Dijkstra最短路径.html"],
+  [8, "IEEE754 浮点数", "计算机组成原理", "数据的表示与运算", "符号、阶码、尾数的位级拆解", "08-IEEE754浮点数.html"],
+  [9, "PV 操作与同步问题", "操作系统", "进程与线程", "信号量视角的生产者消费者", "09-PV操作与同步问题.html"],
+  [10, "进程状态转换", "操作系统", "进程与线程", "就绪、运行、阻塞的迁移条件", "10-进程状态转换.html"],
+  [11, "处理机调度算法", "操作系统", "进程与线程", "FCFS / SJF / HRRN 甘特图对比", "11-处理机调度算法.html"],
+  [12, "哈夫曼树构建", "数据结构", "树与二叉树", "合并过程与编码长度计算", "12-哈夫曼树构建.html"],
+  [13, "拓扑排序与关键路径", "数据结构", "图", "入度消解与最早最迟时间", "13-拓扑排序与关键路径.html"],
+  [14, "AVL 四种旋转", "数据结构", "树与二叉树", "LL / RR / LR / RL 调整过程", "14-AVL四种旋转.html"],
+  [15, "指令流水线冒险", "计算机组成原理", "CPU 与流水线", "结构、数据、控制冲突与停顿", "15-指令流水线冒险.html"],
+  [16, "滑动窗口协议", "计算机网络", "数据链路层", "发送窗口滑动与确认回退", "16-滑动窗口协议.html"],
+  [17, "CRC 循环冗余校验", "计算机网络", "数据链路层", "模 2 除法求余与校验", "17-CRC循环冗余校验.html"],
+  [18, "磁盘调度算法", "操作系统", "文件与磁盘", "FCFS / SSTF / SCAN 寻道对比", "18-磁盘调度算法.html"],
+  [19, "银行家算法", "操作系统", "进程与线程", "安全性检查与资源分配推演", "19-银行家算法.html"],
+  [20, "B+ 树插入删除", "数据结构", "查找", "分裂、合并与索引层变化", "20-B+树插入删除.html"],
+  [21, "HTTP 请求完整流程", "计算机网络", "应用层", "从 URL 到响应的全过程", "21-HTTP请求完整流程.html"],
+  [22, "DNS 解析过程", "计算机网络", "应用层", "递归与迭代查询路径", "22-DNS解析过程.html"],
+  [23, "红黑树插入删除", "数据结构", "查找", "变色与旋转的修复过程", "23-红黑树插入删除.html"],
+  [24, "KMP 字符串匹配", "数据结构", "串", "next 数组与失配跳转", "24-KMP字符串匹配.html"],
+  [25, "HTTPS / TLS 握手", "计算机网络", "应用层", "证书校验与密钥协商", "25-HTTPS_TLS握手过程.html"],
+  [26, "并查集操作", "数据结构", "图", "路径压缩与按秩合并", "26-并查集操作.html"],
+  [30, "线性表操作可视化", "数据结构", "线性表", "顺序表移动、链表指针改写", "30-线性表操作可视化.html"],
+  [31, "栈与队列可视化", "数据结构", "栈、队列与数组", "顺序栈、循环队列与中缀转后缀", "31-栈与队列可视化.html"]
+].map(([no, title, subject, chapter, desc, file]) => ({ no, title, subject, chapter, desc, file }));
+
+const SUBJECT_ORDER = ["数据结构", "计算机组成原理", "操作系统", "计算机网络"];
+const $ = id => document.getElementById(id);
+let kw = "";
+
+function filtered() {
+  const q = kw.trim().toLowerCase();
+  return q ? demos.filter(d => (d.title + d.chapter + d.desc).toLowerCase().includes(q)) : demos;
+}
+
+function render() {
+  const rows = filtered();
+  const q = kw.trim().toLowerCase();
+  $("list").innerHTML = SUBJECT_ORDER.map(subject => {
+    const pool = rows.filter(d => d.subject === subject);
+    if (!pool.length) return "";
+    const chapters = [...CHAPTERS[subject], ...new Set(pool.map(d => d.chapter).filter(c => !CHAPTERS[subject].includes(c)))];
+    const body = chapters.map(chapter => {
+      const items = pool.filter(d => d.chapter === chapter);
+      if (!items.length) return "";
+      return `<div class="chapter"><p class="chapter-label">${chapter}</p>${items.map(d => `
+        <a class="demo" href="${encodeURIComponent(d.file)}">
+          <span class="demo-no">#${String(d.no).padStart(2, "0")}</span>
+          <span class="demo-title">${d.title}</span>
+          <span class="demo-desc">${d.desc}</span>
+          <span class="demo-go">打开 ↗</span>
+        </a>`).join("")}</div>`;
+    }).join("");
+    return `<details class="subject" open><summary><span class="subject-dot"></span><span class="subject-name">${subject}</span><span class="subject-meta">${pool.length} 个演示</span><span class="caret"></span></summary><div class="subject-body">${body}</div></details>`;
+  }).join("");
+  $("empty").hidden = rows.length > 0;
+  $("count").textContent = q ? `匹配 ${rows.length} / ${demos.length} 个` : `共 ${demos.length} 个演示`;
+}
+
+$("q").addEventListener("input", event => { kw = event.target.value; render(); });
+document.addEventListener("keydown", event => {
+  if (event.key === "/" && !event.target.matches("input, textarea")) { event.preventDefault(); $("q").focus(); }
+});
+render();
+</script>
+</body>
+</html>

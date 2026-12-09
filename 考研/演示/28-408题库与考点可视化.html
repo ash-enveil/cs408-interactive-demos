@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>408 题库与考点可视化 · 双视图</title>
+<style>
+  :root{
+    --bg:#f6f5f0; --panel:#fffefb; --ink:#1d1c19; --muted:#726d62; --line:#e6e2d6;
+    --accent:#2f6f4e; --accent-soft:#e8f1ea; --warn:#a8621a; --warn-soft:#fbeee1;
+    --shadow:0 1px 2px rgba(28,26,20,.05), 0 12px 32px -18px rgba(28,26,20,.25);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    -webkit-font-smoothing:antialiased; line-height:1.6;
+  }
+  a{color:var(--accent)}
+  .wrap{max-width:1160px;margin:0 auto;padding:0 22px}
+
+  header.hero{padding:46px 0 26px;border-bottom:1px solid var(--line);background:
+    radial-gradient(1200px 240px at 12% -40%, #eaf1e7 0%, rgba(246,245,240,0) 70%);}
+  .eyebrow{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+  h1{font-size:34px;line-height:1.25;margin:0 0 12px;letter-spacing:-.5px}
+  h1 em{font-style:normal;color:var(--accent)}
+  .lede{margin:0;color:var(--muted);font-size:14.5px;max-width:760px}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:26px}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:var(--shadow)}
+  .kpi b{display:block;font-size:26px;line-height:1.2;letter-spacing:-.6px;font-variant-numeric:tabular-nums}
+  .kpi span{font-size:12.5px;color:var(--muted)}
+
+  nav.tabbar{position:sticky;top:0;z-index:20;background:rgba(246,245,240,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  .tabbar-in{display:flex;align-items:center;gap:8px;padding:10px 0}
+  .tab{appearance:none;border:1px solid transparent;background:none;font:inherit;font-size:14px;color:var(--muted);
+       padding:8px 16px;border-radius:999px;cursor:pointer}
+  .tab[aria-selected="true"]{background:var(--ink);color:#fff;font-weight:600}
+  .tabnote{margin-left:auto;font-size:12.5px;color:var(--muted)}
+
+  main{padding:26px 0 10px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px 22px;box-shadow:var(--shadow);margin-bottom:18px}
+  .panel-head{display:flex;align-items:baseline;gap:12px;margin-bottom:4px;flex-wrap:wrap}
+  .panel-head h2{font-size:16.5px;margin:0;letter-spacing:-.2px}
+  .panel-head .sub{font-size:12.5px;color:var(--muted)}
+  .panel-note{font-size:12.5px;color:var(--muted);margin:6px 0 16px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .grid2 > .panel{margin-bottom:0}
+  .rowgap{margin-top:18px}
+
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 16px}
+  .chip{appearance:none;font:inherit;font-size:12.5px;padding:5px 12px;border-radius:999px;border:1px solid var(--line);
+        background:#fff;color:var(--ink);cursor:pointer}
+  .chip[aria-pressed="true"]{border-color:var(--ink);background:var(--ink);color:#fff;font-weight:600}
+
+  /* 条形榜 */
+  .bars{display:flex;flex-direction:column;gap:7px}
+  .bar-row{display:grid;grid-template-columns:186px 1fr 62px;align-items:center;gap:10px;font-size:13px}
+  .bar-row .lab{color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bar-row .track{height:9px;background:#f1efe7;border-radius:6px;overflow:hidden}
+  .bar-row .fill{display:block;height:100%;border-radius:6px;transition:width .5s ease}
+  .bar-row .val{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums;font-size:12.5px}
+  .bar-row.clickable{cursor:pointer}
+  .bar-row.clickable:hover .lab{color:var(--accent);text-decoration:underline}
+  .bars.scroll{max-height:430px;overflow:auto;padding-right:6px}
+  .bars.scroll::-webkit-scrollbar{width:8px}
+  .bars.scroll::-webkit-scrollbar-thumb{background:#dcd8cb;border-radius:4px}
+
+  /* 双指标条 */
+  .dual{display:flex;flex-direction:column;gap:14px}
+  .dual-row .dual-head{display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px}
+  .dual-row .dual-head b{font-weight:600}
+  .dual-row .line{height:9px;background:#f1efe7;border-radius:6px;overflow:hidden;margin-bottom:5px;display:flex}
+  .dual-row .line i{display:block;height:100%;border-radius:6px}
+  .dual-row .legend-mini{font-size:11.5px;color:var(--muted);display:flex;gap:14px}
+
+  /* 环形图 */
+  .donut-wrap{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+  .donut-legend{display:flex;flex-direction:column;gap:7px;font-size:13px;min-width:170px}
+  .donut-legend div{display:flex;align-items:center;gap:8px}
+  .donut-legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .donut-legend span.v{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums}
+
+  /* 堆叠条 */
+  .stack{display:flex;height:26px;border-radius:8px;overflow:hidden;background:#f1efe7}
+  .stack i{display:block;height:100%}
+  .stack-legend{display:flex;flex-wrap:wrap;gap:10px 16px;font-size:12.5px;color:var(--muted);margin-top:10px}
+  .stack-legend b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .stack-legend i{width:9px;height:9px;border-radius:2px;display:inline-block;margin-right:6px}
+  .stack-block + .stack-block{margin-top:16px}
+  .stack-block h4{margin:0 0 7px;font-size:13px;font-weight:600;color:var(--muted)}
+
+  /* 热力矩阵 */
+  .heat{overflow:auto;max-height:540px;padding-bottom:4px}
+  .heat table{border-collapse:separate;border-spacing:3px;font-size:12px}
+  .heat thead th{position:sticky;top:0;background:var(--panel);z-index:2}
+  .heat th{font-weight:500;color:var(--muted);font-size:11.5px;text-align:center;padding:2px 4px;white-space:nowrap}
+  .heat th.rowh{text-align:right;white-space:nowrap;padding-right:8px;color:var(--ink);font-size:12px}
+  .heat td{width:44px;height:22px;border-radius:4px;text-align:center;color:#1d1c19;font-variant-numeric:tabular-nums}
+  .heat td.zero{color:#c3bfb2}
+
+  /* 树图 */
+  .treemap{position:relative;width:100%;height:420px;border-radius:12px;overflow:hidden;background:#f1efe7}
+  .treemap .cell{position:absolute;padding:6px 7px;font-size:11.5px;color:#fff;overflow:hidden;border-radius:3px;
+                 transition:filter .15s ease;cursor:default}
+  .treemap .cell:hover{filter:brightness(1.08)}
+  .treemap .cell b{display:block;font-weight:600;line-height:1.25;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .treemap .cell span{opacity:.85;font-size:10.5px}
+
+  /* 散点 */
+  .scatter-box{position:relative}
+  .scatter-box svg{width:100%;height:auto;display:block}
+  .scatter-box .axis-lab{font-size:11.5px;fill:var(--muted)}
+  .scatter-box .dot{cursor:pointer}
+
+  /* 表格 */
+  table.data{width:100%;border-collapse:collapse;font-size:13px}
+  table.data th{text-align:left;font-weight:600;font-size:12px;color:var(--muted);padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+  table.data td{padding:9px 10px;border-bottom:1px solid #f1efe7;vertical-align:middle}
+  table.data tr:hover td{background:#fbfaf5}
+  .pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11.5px;border:1px solid var(--line);background:#fff;color:var(--muted)}
+  .pill.warn{border-color:#f0d1ad;background:var(--warn-soft);color:#8a4c12}
+  .pill.ok{border-color:#bfdcc6;background:var(--accent-soft);color:#265c40}
+
+  .tagline{display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--muted);margin-top:14px}
+  .tagline .dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+
+  footer{padding:26px 0 46px;color:var(--muted);font-size:12.5px;border-top:1px solid var(--line);margin-top:24px}
+  footer p{margin:6px 0}
+  footer code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;background:#efeee8;padding:1px 5px;border-radius:4px}
+
+  @media (max-width:900px){
+    .kpis{grid-template-columns:repeat(2,1fr)}
+    .grid2{grid-template-columns:1fr}
+    h1{font-size:26px}
+    .bar-row{grid-template-columns:120px 1fr 52px}
+    .treemap{height:340px}
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <p class="eyebrow">408 题库 · 数据视图</p>
+    <h1>题目 × 考点 <em>双视图</em></h1>
+    <p class="lede">同一个题库，两种看的方式：<b>题目维度</b>看题量、类别、难度与考频的结构；<b>考点维度</b>看知识点覆盖、密度与缺口。所有数字由题库 md 直接生成，点任一条目可跳到刷题页对应的题组。</p>
+    <div class="kpis" id="kpis"></div>
+  </div>
+</header>
+
+<nav class="tabbar">
+  <div class="wrap tabbar-in">
+    <button class="tab" data-tab="q" aria-selected="true" type="button">题目可视化</button>
+    <button class="tab" data-tab="k" aria-selected="false" type="button">考点可视化</button>
+    <span class="tabnote" id="tabNote"></span>
+  </div>
+</nav>
+
+<main class="wrap" id="viewQ">
+  <section class="panel">
+    <div class="panel-head">
+      <h2>四科题量 vs 考纲分值</h2>
+      <span class="sub">题量结构是否跟分值结构一致</span>
+    </div>
+    <p class="panel-note">灰条是 408 大纲的分值占比（45 / 45 / 35 / 25，共 150 分），彩条是当前题库的题量占比。两者差得越远，说明该科越依赖临场发挥而不是刷题量。</p>
+    <div class="bars" id="subjectVsSyllabus"></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>章节考点覆盖面</h2>
+      <span class="sub">条长 = 该章覆盖的考点数，点条目直接进该章题组</span>
+    </div>
+    <div class="chips" id="chapterChips"></div>
+    <div class="bars scroll" id="chapterBars"></div>
+  </section>
+
+  <div class="grid2 rowgap">
+    <section class="panel">
+      <div class="panel-head"><h2>题目类别</h2><span class="sub">六类划分</span></div>
+      <p class="panel-note">类别由题库标签前缀与问法推断（真题改编→真题、王道经典→课本题、经典题型→精选题、创新题→改编题、拓展题→拓展题），也可在题目里用 <code>**类别**</code> 字段覆盖。</p>
+      <div class="donut-wrap" id="catDonut"></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>难度与考频</h2><span class="sub">题量与结构</span></div>
+      <div class="stack-block">
+        <h4>难度分布</h4>
+        <div class="stack" id="diffStack"></div>
+        <div class="stack-legend" id="diffLegend"></div>
+      </div>
+      <div class="stack-block">
+        <h4>考频分布（大纲重要度）</h4>
+        <div class="stack" id="freqStack"></div>
+        <div class="stack-legend" id="freqLegend"></div>
+      </div>
+      <div class="stack-block">
+        <h4>题目来源</h4>
+        <div class="bars" id="sourceBars"></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel rowgap">
+    <div class="panel-head"><h2>章节 × 类别 热力</h2><span class="sub">哪些章节题型单一</span></div>
+    <p class="panel-note">行是章节、列是六个类别，颜色越深题量越多。整行只有一两列有色，说明该章的题型结构单薄，复习时容易形成"只会一种问法"。</p>
+    <div class="heat" id="heatmap"></div>
+  </section>
+</main>
+
+<main class="wrap" id="viewK" hidden>
+  <section class="panel">
+    <div class="panel-head"><h2>考点树图</h2><span class="sub">面积与颜色深浅都表示题量</span></div>
+    <p class="panel-note" id="treemapNote">每个方块是一个考点（题库的 <code>标签</code> 字段，去掉「经典题型 ·」这类前缀后显示），面积按题量分配。只画题量 ≥ 5 的考点；题量更少的考点数以百计但每点只有一两题，画进树图只会变成碎片，单独放在下面的长尾分布里。</p>
+    <div class="treemap" id="treemap"></div>
+    <div class="stack-legend" id="treemapLegend"></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>考点长尾分布</h2><span class="sub">一个考点平均摊到几道题</span></div>
+    <p class="panel-note" id="longTailNote"></p>
+    <div class="bars" id="longTail"></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>考点标注覆盖</h2><span class="sub">哪些章节还没标到知识点</span></div>
+    <p class="panel-note" id="tagCoverNote"></p>
+    <div id="tagCoverTable"></div>
+  </section>
+
+  <div class="grid2 rowgap">
+    <section class="panel">
+      <div class="panel-head"><h2>考点明细 Top 20</h2><span class="sub">题量 · 章节跨度 · 主类别</span></div>
+      <div id="tagTable"></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>各科考点密度</h2><span class="sub">考点数 / 题量</span></div>
+      <p class="panel-note">同一个考点出的题越多，说明该点被反复锤炼；考点多但题少，说明覆盖广而浅。</p>
+      <div class="dual" id="subjectDensity"></div>
+    </section>
+  </div>
+
+  <section class="panel rowgap">
+    <div class="panel-head"><h2>章节标注结构</h2><span class="sub">绿 = 已标具体考点，橙 = 只有汇总标签</span></div>
+    <p class="panel-note">按题量取前 20 章。整条都是橙色，说明这卷题完全没有落到知识点上——刷得再多也统计不到考点覆盖。</p>
+    <div class="bars" id="tagMix"></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>缺口清单</h2><span class="sub">按优先级排序，前 12 条</span></div>
+    <p class="panel-note">三级判定：① 整卷题都没标考点（占比 ≥ 60%）→ 先补标签，这是成本最低的一步；② 题量 8–20 题的章节 → 整章补题库；③ 题量够但考点 &lt; 6 个 → 题型单一，按考点加厚。题量 8 题以下的碎片行（陷阱清单按章拆出来的）不计入。</p>
+    <div id="gapTable"></div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>数据源：<code>考研/01-数据结构/*/题库</code>、<code>考研/08-选择题陷阱与易错点清单</code>、<code>考研/16-408考点辨析与题型题库</code>；由 <code>build_viz.py</code> 调用 <code>build_quiz.build()</code> 生成，与刷题页同一份数据。</p>
+    <p>考频 = 大纲重要度（高频/中频/低频），逐题真题年份题号待补；类别为推断结果，可用题目里的 <code>**类别**</code> 字段覆盖。</p>
+    <p>本页纯静态、零外部依赖，断网可用；所有交互只在本机浏览器内完成，不采集任何使用数据。</p>
+  </div>
+</footer>
+
+<script>
+(function(){
+  const D = {"generated":"2026-12-09","total":2006,"cats":[{"name":"精选题","count":468},{"name":"典例","count":261},{"name":"课本题","count":1088},{"name":"真题","count":48},{"name":"拓展题","count":103},{"name":"改编题","count":38}],"diffs":[{"name":"中","count":997},{"name":"难","count":986},{"name":"易","count":23}],"freqs":[{"name":"mid","count":1807},{"name":"high","count":178},{"name":"low","count":21}],"sources":[{"name":"分章题库","count":1790},{"name":"考点辨析","count":152},{"name":"易错陷阱","count":64}],"subjects":[{"name":"数据结构","count":1848,"chapters":29,"tags":528,"untagged":852},{"name":"计算机组成原理","count":54,"chapters":12,"tags":0,"untagged":54},{"name":"操作系统","count":49,"chapters":9,"tags":0,"untagged":49},{"name":"计算机网络","count":55,"chapters":11,"tags":0,"untagged":55}],"chapters":[{"subject":"数据结构","chapter":"图 · 拓扑排序与关键路径","count":100,"tags":22,"cats":{"精选题":6,"典例":53,"课本题":41},"high":0,"untagged":0},{"subject":"数据结构","chapter":"图 · 概念与存储","count":100,"tags":11,"cats":{"精选题":9,"典例":24,"课本题":67},"high":56,"untagged":0},{"subject":"数据结构","chapter":"图 · 生成树与最短路","count":100,"tags":45,"cats":{"精选题":12,"典例":27,"课本题":61},"high":0,"untagged":0},{"subject":"数据结构","chapter":"图 · 遍历与连通","count":100,"tags":17,"cats":{"精选题":16,"典例":9,"课本题":75},"high":58,"untagged":1},{"subject":"数据结构","chapter":"排序 · 交换类排序","count":100,"tags":1,"cats":{"精选题":18,"典例":9,"课本题":73},"high":0,"untagged":99},{"subject":"数据结构","chapter":"排序 · 外部排序与全章综合","count":100,"tags":1,"cats":{"精选题":33,"典例":11,"课本题":56},"high":0,"untagged":99},{"subject":"数据结构","chapter":"查找 · 顺序折半与分块查找","count":100,"tags":26,"cats":{"精选题":10,"典例":31,"课本题":59},"high":0,"untagged":0},{"subject":"数据结构","chapter":"栈和队列 · 栈的基础","count":100,"tags":0,"cats":{"精选题":28,"典例":7,"课本题":65},"high":0,"untagged":100},{"subject":"数据结构","chapter":"栈和队列 · 栈的应用","count":100,"tags":0,"cats":{"精选题":22,"典例":13,"课本题":65},"high":0,"untagged":100},{"subject":"数据结构","chapter":"栈和队列 · 队列应用与双端队列","count":100,"tags":0,"cats":{"精选题":18,"典例":6,"课本题":76},"high":0,"untagged":100},{"subject":"数据结构","chapter":"线性表 · 单链表","count":100,"tags":98,"cats":{"精选题":41,"课本题":20,"真题":15,"拓展题":14,"改编题":10},"high":0,"untagged":0},{"subject":"数据结构","chapter":"线性表 · 双链循环静态","count":100,"tags":99,"cats":{"精选题":40,"课本题":20,"真题":15,"拓展题":15,"改编题":10},"high":0,"untagged":0},{"subject":"数据结构","chapter":"线性表 · 顺序表","count":100,"tags":67,"cats":{"精选题":48,"课本题":17,"真题":1,"拓展题":28,"改编题":6},"high":0,"untagged":0},{"subject":"数据结构","chapter":"排序 · 归并与基数排序","count":99,"tags":0,"cats":{"精选题":15,"典例":2,"课本题":82},"high":0,"untagged":99},{"subject":"数据结构","chapter":"排序 · 选择类排序","count":98,"tags":0,"cats":{"精选题":22,"典例":1,"课本题":75},"high":0,"untagged":98},{"subject":"数据结构","chapter":"栈和队列 · 队列与循环队列","count":98,"tags":0,"cats":{"精选题":20,"典例":22,"课本题":56},"high":0,"untagged":98},{"subject":"数据结构","chapter":"线性表 · 综合辨析与创新","count":98,"tags":71,"cats":{"精选题":36,"课本题":17,"真题":13,"拓展题":25,"改编题":7},"high":0,"untagged":0},{"subject":"数据结构","chapter":"排序 · 排序基本概念与插入类排序","count":97,"tags":78,"cats":{"精选题":49,"课本题":18,"真题":4,"拓展题":21,"改编题":5},"high":0,"untagged":0},{"subject":"数据结构","chapter":"图","count":8,"tags":0,"cats":{"精选题":2,"典例":2,"课本题":4},"high":0,"untagged":8},{"subject":"数据结构","chapter":"排序","count":8,"tags":0,"cats":{"精选题":1,"典例":3,"课本题":4},"high":0,"untagged":8},{"subject":"数据结构","chapter":"树与二叉树","count":7,"tags":0,"cats":{"典例":4,"课本题":3},"high":0,"untagged":7},{"subject":"数据结构","chapter":"查找","count":6,"tags":0,"cats":{"典例":5,"课本题":1},"high":0,"untagged":6},{"subject":"数据结构","chapter":"栈、队列与数组","count":6,"tags":0,"cats":{"典例":1,"课本题":5},"high":0,"untagged":6},{"subject":"数据结构","chapter":"线性表","count":6,"tags":0,"cats":{"精选题":1,"课本题":5},"high":0,"untagged":6},{"subject":"数据结构","chapter":"陷阱 · 树的性质","count":6,"tags":0,"cats":{"精选题":1,"典例":2,"课本题":3},"high":6,"untagged":6},{"subject":"数据结构","chapter":"陷阱 · 排序","count":4,"tags":0,"cats":{"精选题":2,"课本题":2},"high":4,"untagged":4},{"subject":"数据结构","chapter":"陷阱 · 查找与散列","count":3,"tags":0,"cats":{"典例":2,"课本题":1},"high":3,"untagged":3},{"subject":"数据结构","chapter":"陷阱 · 图","count":2,"tags":0,"cats":{"典例":1,"课本题":1},"high":2,"untagged":2},{"subject":"数据结构","chapter":"陷阱 · 遍历与线索","count":2,"tags":0,"cats":{"课本题":2},"high":2,"untagged":2},{"subject":"计算机组成原理","chapter":"存储系统","count":8,"tags":0,"cats":{"典例":3,"课本题":5},"high":0,"untagged":8},{"subject":"计算机组成原理","chapter":"指令系统","count":6,"tags":0,"cats":{"典例":2,"课本题":4},"high":0,"untagged":6},{"subject":"计算机组成原理","chapter":"数据的表示和运算","count":6,"tags":0,"cats":{"典例":1,"课本题":5},"high":0,"untagged":6},{"subject":"计算机组成原理","chapter":"输入输出系统","count":6,"tags":0,"cats":{"课本题":6},"high":0,"untagged":6},{"subject":"计算机组成原理","chapter":"中央处理器","count":5,"tags":0,"cats":{"典例":1,"课本题":4},"high":0,"untagged":5},{"subject":"计算机组成原理","chapter":"计算机系统概述","count":5,"tags":0,"cats":{"精选题":2,"典例":1,"课本题":2},"high":0,"untagged":5},{"subject":"计算机组成原理","chapter":"陷阱 · 存储系统","count":4,"tags":0,"cats":{"典例":1,"课本题":3},"high":4,"untagged":4},{"subject":"计算机组成原理","chapter":"总线","count":3,"tags":0,"cats":{"课本题":3},"high":0,"untagged":3},{"subject":"计算机组成原理","chapter":"陷阱 · CPU 与性能","count":3,"tags":0,"cats":{"精选题":1,"典例":1,"课本题":1},"high":3,"untagged":3},{"subject":"计算机组成原理","chapter":"陷阱 · 总线与 I/O","count":3,"tags":0,"cats":{"课本题":3},"high":3,"untagged":3},{"subject":"计算机组成原理","chapter":"陷阱 · 数的表示","count":3,"tags":0,"cats":{"典例":1,"课本题":2},"high":3,"untagged":3},{"subject":"计算机组成原理","chapter":"陷阱 · 指令与寻址","count":2,"tags":0,"cats":{"典例":1,"课本题":1},"high":2,"untagged":2},{"subject":"操作系统","chapter":"内存管理","count":8,"tags":0,"cats":{"典例":2,"课本题":6},"high":0,"untagged":8},{"subject":"操作系统","chapter":"文件管理","count":8,"tags":0,"cats":{"精选题":2,"课本题":6},"high":0,"untagged":8},{"subject":"操作系统","chapter":"进程与线程","count":7,"tags":0,"cats":{"精选题":1,"课本题":6},"high":0,"untagged":7},{"subject":"操作系统","chapter":"输入输出管理","count":6,"tags":0,"cats":{"精选题":2,"课本题":4},"high":0,"untagged":6},{"subject":"操作系统","chapter":"操作系统概述","count":5,"tags":0,"cats":{"精选题":1,"课本题":4},"high":0,"untagged":5},{"subject":"操作系统","chapter":"陷阱 · 内存管理","count":4,"tags":0,"cats":{"典例":1,"课本题":3},"high":4,"untagged":4},{"subject":"操作系统","chapter":"陷阱 · 同步与死锁","count":4,"tags":0,"cats":{"典例":1,"课本题":3},"high":4,"untagged":4},{"subject":"操作系统","chapter":"陷阱 · 文件与 I/O","count":4,"tags":0,"cats":{"精选题":1,"课本题":3},"high":4,"untagged":4},{"subject":"操作系统","chapter":"陷阱 · 进程与线程","count":3,"tags":0,"cats":{"精选题":1,"课本题":2},"high":3,"untagged":3},{"subject":"计算机网络","chapter":"传输层","count":8,"tags":0,"cats":{"典例":3,"课本题":5},"high":0,"untagged":8},{"subject":"计算机网络","chapter":"应用层","count":8,"tags":0,"cats":{"精选题":1,"典例":1,"课本题":6},"high":0,"untagged":8},{"subject":"计算机网络","chapter":"数据链路层","count":7,"tags":0,"cats":{"典例":1,"课本题":6},"high":0,"untagged":7},{"subject":"计算机网络","chapter":"网络层","count":7,"tags":0,"cats":{"精选题":2,"典例":3,"课本题":2},"high":0,"untagged":7},{"subject":"计算机网络","chapter":"物理层","count":5,"tags":0,"cats":{"课本题":5},"high":0,"untagged":5},{"subject":"计算机网络","chapter":"陷阱 · 传输层","count":5,"tags":0,"cats":{"课本题":5},"high":5,"untagged":5},{"subject":"计算机网络","chapter":"陷阱 · 网络层","count":4,"tags":0,"cats":{"典例":2,"课本题":2},"high":4,"untagged":4},{"subject":"计算机网络","chapter":"体系结构","count":3,"tags":0,"cats":{"精选题":1,"课本题":2},"high":0,"untagged":3},{"subject":"计算机网络","chapter":"陷阱 · 体系结构与设备","count":3,"tags":0,"cats":{"精选题":1,"课本题":2},"high":3,"untagged":3},{"subject":"计算机网络","chapter":"陷阱 · 数据链路层","count":3,"tags":0,"cats":{"精选题":1,"课本题":2},"high":3,"untagged":3},{"subject":"计算机网络","chapter":"陷阱 · 应用层","count":2,"tags":0,"cats":{"精选题":1,"课本题":1},"high":2,"untagged":2}],"tags":[{"tag":"欧拉路","count":24,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"连通性","count":21,"subject":"数据结构","chapters":2,"cat":"课本题"},{"tag":"易错","count":20,"subject":"数据结构","chapters":2,"cat":"课本题"},{"tag":"复杂度","count":16,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"生成树","count":16,"subject":"数据结构","chapters":2,"cat":"课本题"},{"tag":"邻接矩阵","count":15,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"握手定理","count":13,"subject":"数据结构","chapters":1,"cat":"典例"},{"tag":"工期压缩","count":12,"subject":"数据结构","chapters":1,"cat":"典例"},{"tag":"邻接表","count":12,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"基础概念","count":11,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"拓展题 · 地址计算","count":11,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓扑序列性质","count":11,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"关键路径计算","count":10,"subject":"数据结构","chapters":1,"cat":"典例"},{"tag":"分块查找 ASL","count":10,"subject":"数据结构","chapters":1,"cat":"典例"},{"tag":"Dijkstra 结果","count":9,"subject":"数据结构","chapters":1,"cat":"典例"},{"tag":"关键路径概念","count":9,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"经典题型 · 概念辨析","count":9,"subject":"数据结构","chapters":2,"cat":"精选题"},{"tag":"判定树","count":8,"subject":"数据结构","chapters":1,"cat":"典例"},{"tag":"折半查找 ASL","count":8,"subject":"数据结构","chapters":1,"cat":"典例"},{"tag":"拓扑排序过程","count":8,"subject":"数据结构","chapters":1,"cat":"典例"},{"tag":"时间余量","count":8,"subject":"数据结构","chapters":1,"cat":"典例"},{"tag":"分块查找结构","count":7,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"基础计算","count":7,"subject":"数据结构","chapters":1,"cat":"典例"},{"tag":"Prim 过程","count":6,"subject":"数据结构","chapters":1,"cat":"典例"},{"tag":"折半查找过程","count":6,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"拓扑序列计数","count":6,"subject":"数据结构","chapters":1,"cat":"典例"},{"tag":"算法选择","count":6,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"顺序查找 ASL","count":6,"subject":"数据结构","chapters":1,"cat":"典例"},{"tag":"BFS 应用","count":5,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"BFS 性质","count":5,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"Kruskal 过程","count":5,"subject":"数据结构","chapters":1,"cat":"典例"},{"tag":"关键路径算法","count":5,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"分块查找优化","count":5,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"十字链表","count":5,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"存储选择","count":5,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"折半查找比较次数","count":5,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"查找方法比较","count":5,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"经典题型 · 复杂度计算","count":5,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"顺序查找适用条件","count":5,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"DFS 应用","count":4,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"Kruskal 实现","count":4,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"MST 唯一性","count":4,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"Prim 复杂度","count":4,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"折半查找判定树","count":4,"subject":"数据结构","chapters":1,"cat":"典例"},{"tag":"拓展题 · 动态分配","count":4,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓扑序列唯一性","count":4,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"查找方法选择","count":4,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 存储结构选择","count":4,"subject":"数据结构","chapters":2,"cat":"精选题"},{"tag":"经典题型 · 最好情况","count":4,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 过程模拟","count":4,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"邻接多重表","count":4,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"顺序查找比较次数","count":4,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"AOE 网概念","count":3,"subject":"数据结构","chapters":1,"cat":"典例"},{"tag":"ASL 定义","count":3,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"DFS 基础","count":3,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"Floyd 复杂度","count":3,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"Floyd 实现","count":3,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"Floyd 结果","count":3,"subject":"数据结构","chapters":1,"cat":"典例"},{"tag":"MST 性质","count":3,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"关键活动","count":3,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"创新题 · 结构设计（拓展训练）","count":3,"subject":"数据结构","chapters":1,"cat":"改编题"},{"tag":"哨兵","count":3,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"折半查找前提","count":3,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"拓扑排序实现","count":3,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"拓扑排序概念","count":3,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"生成树计数","count":3,"subject":"数据结构","chapters":1,"cat":"典例"},{"tag":"真题改编 · 场景选择","count":3,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"算法对比","count":3,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"经典题型 · 判空条件","count":3,"subject":"数据结构","chapters":2,"cat":"精选题"},{"tag":"经典题型 · 地址计算","count":3,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 基本概念","count":3,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 容量与表长","count":3,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 空间","count":3,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"负权与 MST","count":3,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"顺序查找优化","count":3,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"BFS 基础","count":2,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"DAG 最长路径","count":2,"subject":"数据结构","chapters":1,"cat":"典例"},{"tag":"DFS 实现","count":2,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"DFS 性质","count":2,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"Dijkstra 复杂度","count":2,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"Dijkstra 实现","count":2,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"Dijkstra 局限","count":2,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"Dijkstra 过程","count":2,"subject":"数据结构","chapters":1,"cat":"典例"},{"tag":"MST 选边","count":2,"subject":"数据结构","chapters":1,"cat":"典例"},{"tag":"Prim 与起点","count":2,"subject":"数据结构","chapters":1,"cat":"典例"},{"tag":"Prim 实现","count":2,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"Prim 思想","count":2,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"分块查找适用条件","count":2,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"切分定理","count":2,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"创新题 · 场景建模（拓展训练）","count":2,"subject":"数据结构","chapters":1,"cat":"改编题"},{"tag":"四科联动 · 线性表×操作系统","count":2,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"四科联动 · 线性表×计算机组成","count":2,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"四科联动 · 线性表×计算机网络","count":2,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 删除算法代码","count":2,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 原理分析","count":2,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 插入算法健壮性","count":2,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 概念辨析","count":2,"subject":"数据结构","chapters":2,"cat":"拓展题"},{"tag":"拓展题 · 越界与安全性","count":2,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓扑排序与 DFS","count":2,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"拓扑排序判环","count":2,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"拓扑排序复杂度","count":2,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"拓扑排序应用","count":2,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"王道经典 · 删除平均移动次数","count":2,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 存储结构选择","count":2,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 插入平均移动次数","count":2,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 最坏情况口径","count":2,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 适用场景","count":2,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 逻辑结构与存储结构","count":2,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 静态链表","count":2,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"生成树边数","count":2,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"生成森林","count":2,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"真题改编 · 复杂度计算","count":2,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 打乱语句排序","count":2,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"算法辨析","count":2,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"经典题型 · 位序与下标","count":2,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 分组规则","count":2,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 删除移动次数","count":2,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 前驱后继","count":2,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 场景选择","count":2,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 基本操作约定","count":2,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 复杂度辨析","count":2,"subject":"数据结构","chapters":2,"cat":"精选题"},{"tag":"经典题型 · 头结点作用","count":2,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 循环链表判空","count":2,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 排序趟数","count":2,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 插入边界情形","count":2,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 时间复杂度","count":2,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 最坏情况分析","count":2,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 稳定性判别","count":2,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 结构对比","count":2,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 边界条件","count":2,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 过程细节","count":2,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 适用场景","count":2,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 链表复杂度","count":2,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 顺序查找","count":2,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 顺序表优缺点","count":2,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"逆拓扑序","count":2,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"顺序查找复杂度","count":2,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"AOV 网","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"BFS 实现","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"BFS 最短路","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"BFS 过程","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"DAG 最短路","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"DFS 过程","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"Dijkstra 思想","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"Dijkstra 性质","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"Dijkstra 路径","count":1,"subject":"数据结构","chapters":1,"cat":"典例"},{"tag":"Dijkstra 适用条件","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"Floyd 原理","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"Floyd 变形","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"Floyd 局限","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"Floyd 适用条件","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"Kruskal 优化","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"Kruskal 复杂度","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"Kruskal 思想","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"Kruskal 性质","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"MST 与最短路","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"MST 权值唯一","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"MST 计算","count":1,"subject":"数据结构","chapters":1,"cat":"典例"},{"tag":"Prim 局限","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"分块查找原理","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"分块查找复杂度","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"分块查找过程","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"创新题 · 删除算法调试","count":1,"subject":"数据结构","chapters":1,"cat":"改编题"},{"tag":"创新题 · 删除累计移动","count":1,"subject":"数据结构","chapters":1,"cat":"改编题"},{"tag":"创新题 · 单结点插入推演","count":1,"subject":"数据结构","chapters":1,"cat":"改编题"},{"tag":"创新题 · 变式应用","count":1,"subject":"数据结构","chapters":1,"cat":"改编题"},{"tag":"创新题 · 变通失效场景","count":1,"subject":"数据结构","chapters":1,"cat":"改编题"},{"tag":"创新题 · 场景综合决策","count":1,"subject":"数据结构","chapters":1,"cat":"改编题"},{"tag":"创新题 · 场景综合分析","count":1,"subject":"数据结构","chapters":1,"cat":"改编题"},{"tag":"创新题 · 均摊分析（拓展训练）","count":1,"subject":"数据结构","chapters":1,"cat":"改编题"},{"tag":"创新题 · 定量计算","count":1,"subject":"数据结构","chapters":1,"cat":"改编题"},{"tag":"创新题 · 尾结点删除陷阱","count":1,"subject":"数据结构","chapters":1,"cat":"改编题"},{"tag":"创新题 · 工程决策","count":1,"subject":"数据结构","chapters":1,"cat":"改编题"},{"tag":"创新题 · 建表等价性","count":1,"subject":"数据结构","chapters":1,"cat":"改编题"},{"tag":"创新题 · 循环建表推演","count":1,"subject":"数据结构","chapters":1,"cat":"改编题"},{"tag":"创新题 · 批量删除框架","count":1,"subject":"数据结构","chapters":1,"cat":"改编题"},{"tag":"创新题 · 插入算法调试","count":1,"subject":"数据结构","chapters":1,"cat":"改编题"},{"tag":"创新题 · 插删综合计算","count":1,"subject":"数据结构","chapters":1,"cat":"改编题"},{"tag":"创新题 · 有序链表查找","count":1,"subject":"数据结构","chapters":1,"cat":"改编题"},{"tag":"创新题 · 正误综合辨析","count":1,"subject":"数据结构","chapters":1,"cat":"改编题"},{"tag":"创新题 · 相邻结点交换","count":1,"subject":"数据结构","chapters":1,"cat":"改编题"},{"tag":"创新题 · 空表表示","count":1,"subject":"数据结构","chapters":1,"cat":"改编题"},{"tag":"创新题 · 空表边界条件","count":1,"subject":"数据结构","chapters":1,"cat":"改编题"},{"tag":"创新题 · 算法推演（拓展训练）","count":1,"subject":"数据结构","chapters":1,"cat":"改编题"},{"tag":"创新题 · 累计移动分析","count":1,"subject":"数据结构","chapters":1,"cat":"改编题"},{"tag":"创新题 · 纠错方案","count":1,"subject":"数据结构","chapters":1,"cat":"改编题"},{"tag":"创新题 · 结点域排列顺序","count":1,"subject":"数据结构","chapters":1,"cat":"改编题"},{"tag":"创新题 · 综合正误辨析","count":1,"subject":"数据结构","chapters":1,"cat":"改编题"},{"tag":"创新题 · 自环死循环","count":1,"subject":"数据结构","chapters":1,"cat":"改编题"},{"tag":"创新题 · 语句次序错误","count":1,"subject":"数据结构","chapters":1,"cat":"改编题"},{"tag":"创新题 · 过程模拟","count":1,"subject":"数据结构","chapters":1,"cat":"改编题"},{"tag":"创新题 · 逆置自逆性","count":1,"subject":"数据结构","chapters":1,"cat":"改编题"},{"tag":"创新题 · 选型决策","count":1,"subject":"数据结构","chapters":1,"cat":"改编题"},{"tag":"创新题 · 附加信息维护","count":1,"subject":"数据结构","chapters":1,"cat":"改编题"},{"tag":"创新题 · 静态双链表结构","count":1,"subject":"数据结构","chapters":1,"cat":"改编题"},{"tag":"创新题+四科联动 · 操作系统就绪队列","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"创新题+四科联动 · 计组比较器","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"并查集","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"折半查找复杂度","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"折半查找实现","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"折半查找适用条件","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"拓展题 · next/prior 互逆","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 中心对称判定","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 传参陷阱","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 修改指针域计数","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 内存安全","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 删除代码纠错","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 删除后指针推演","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 删除游标推演","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 删除移动次数","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 删首元 rear 回退","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 判环相遇原理","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 动态分配初始化","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 去重推演","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 参数传递","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 双链表操作","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 口径辨析","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 合并指针修改","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 场景选择","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 复杂度下界","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 复杂度计算","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 头指针修改时机","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 头结点下标约定","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 定量分析","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 定量结论","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 尾插效率分析","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 尾结点后插","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 工程实践","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 工程权衡","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 建表方法","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 建表陷阱","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 循环性判定","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 循环链表应用场景","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 快慢指针","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 快慢指针优点","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 指针域推演","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 指针陷阱","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 按值查找代码","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 推演计数","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 插入位序变化","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 插入位置推演","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 插入移动次数","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 插入算法代码","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 操作分析","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 概念陷阱","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 横向辨析","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 次序颠倒后果","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 稳定性原理","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 稳定性实现","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 稳定性深化","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 算法规范","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 结构对比","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 读代码判功能","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 辅助指针作用","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 边界统一","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 适用场合","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 适用场景","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 适用场景对比","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 逆序对","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 递归复杂度","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 递归推演","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 遍历与边界","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 部分逆置","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 链表实现","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 链表算法","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 附加表长维护","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 静态分配","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 静态链表推演","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 非比较排序","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 顺序表陷阱","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓展题 · 首元结点判定","count":1,"subject":"数据结构","chapters":1,"cat":"拓展题"},{"tag":"拓扑序列判定","count":1,"subject":"数据结构","chapters":1,"cat":"典例"},{"tag":"收官 · 排序全章","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"收官 · 结构选型","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"查找表分类","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · L->prior 直达尾结点","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · prior 免查前驱","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · rear 指针含义辨析","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 不带头结点表头插入","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 与循环单链表对比","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 倒数第k个结点","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 关键语句次序","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 删除修改计数","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 删除合法性","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 删除定位前驱","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 删除推演","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 删除移动次数","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 删除首元结点","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 判环原理","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 前驱后继","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 双向访问能力","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 双链表辨析","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 变通适用条件","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 合并复杂度","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 场景选择","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 增量序列","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 增量选取","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 复杂度口径","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 复杂度陷阱","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 头插语句次序","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 头结点 prior 约定","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 头结点与首元结点","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 头结点作用辨析","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 头结点辨析","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 存储密度","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 尾指针设置","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 建表方法选择","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 归并推演","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 循环链表辨析","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 指针修改数量","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 按位插入复杂度","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 按值删除","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 插入合法性","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 插入移动次序","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 插入移动次数","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 操作统一性","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 无需边界判空","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 有序表归并","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 查找效率","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 概念辨析","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 次序原理","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 比较次数口径","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 求表长","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 游标推进语句","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 稳定性反例","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 空闲结点回收","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 类型别名","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 线性表定义","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 综合辨析","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 表满条件","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 趟数辨析","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 边界条件","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 过程模拟","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 过程计算","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 适用边界","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 逆序对计算","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 逆置指针修改量","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 逆置结果","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 遍历终止条件","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 链表分解","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 链表变换","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 链表实现","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 错误代码诊断","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 静态链表推演","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 静态链表辨析","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 顺序表复杂度","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 顺序表定义","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 顺序表推演","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 顺序表算法","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 频繁合并场景","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 首元前插入","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 首元结点定位","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"王道经典 · 首尾插删复杂度","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"瓶颈生成树","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"真题改编 · 两端操作复杂度","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 两表合并语句","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 代码推演","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 位序下标","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 删前驱复杂度对比","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 删除变通","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 删除结果推演","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 删除至空表","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 删除首元结点","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 判环终止条件","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 前插语句排序","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 原地逆置","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 双链表判空","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 双链表插入","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 双链表陷阱","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 合并前先找尾","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 头指针与头结点","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 头指针修改次数","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 尾插无需特判推演","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 已知 p 删除复杂度","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 已知 p 插入复杂度","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 循环链表推演","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 按位查找复杂度","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 插入游标推演","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 插入结果推演","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 最好情况分析","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 查找比较次数","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 横向对比","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 混合建表推演","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 经典结论","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 结构对比","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 结点结构","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 趟的性质","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 逆置复杂度","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 逆置推演","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 递归复杂度","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 遍历下标推演","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 遍历定位表尾","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 遍历条件","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 链表特点","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"真题改编 · 高频结论","count":1,"subject":"数据结构","chapters":1,"cat":"真题"},{"tag":"破圈法","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"},{"tag":"经典题型 · O(1) 找前驱","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · free陷阱","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · prior 域含义","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 三指针逆置","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 不带头结点判空","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 与动态链表的区别","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 两端操作场景","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 交换数据域推演","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 位序下标","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 偶数长边界","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 分类归属","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 删尾后 prior 更新","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 删除与回收","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 删除后继结点","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 删除后继语句","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 删除基本操作","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 删除次序","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 删除步骤","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 删除自身语句","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 删除首元","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 删除首元保持循环","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 前插变通","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 双向移动场景","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 双指针推演","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 双链表优点","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 双链表前插操作","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 双链表后插语句","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 双链表推演","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 双链表结点类型定义","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 双链表缺点","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 后插语句次序","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 哨兵作用","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 基本思想","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 复杂度","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 复杂度对比","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 外部排序","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 头指针找尾复杂度","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 头指针概念","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 头插法建表","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 头插法插入","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 头插统一性","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 头插逆置思想","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 头结点数据域陷阱","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 存储密度","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 存储密度对比","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 存储方式与效率","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 存储结构","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 存取方式","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 就地逆置方法","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 尾指针与头结点","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 尾指针判空","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 尾指针表头插入","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 尾指针表尾插入","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 尾插法建表","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 尾部插入","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 平均查找长度","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 建表推演","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 建表方法","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 循环体执行次数","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 循环单链表判尾","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 循环单链表判空","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 循环双链表判尾","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 循环双链表判空","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 循环双链表首元判定","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 循环遍历原理","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 循环链表陷阱","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 快慢指针原理","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 快慢指针推演","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 成环分析","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 折半插入概念","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 指针域含义","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 指针断链","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 指针链取值","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 按位序查找","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 按位插入定位","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 按值查找","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 插入不移动元素","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 插入推演","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 插入效率","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 插入步骤","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 插入移动次数","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 插入移动规则","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 插入类总结","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 插入语句组辨析","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 插删平均移动对比","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 数据元素与数据项","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 断链分析","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 时间复杂度分析","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 最坏情况","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 最好情况分析","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 有序插入","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 有序表概念辨析","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 查找为主场景","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 比较次数","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 游标含义","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 理论特点","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 相邻对称关系","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 稳定性","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 稳定性定义","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 稳定性应用","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 稳定性意义","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 空表概念","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 空间复杂度","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 算法识别","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 约瑟夫报数续起点","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 约瑟夫环场景","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 线性表特点","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 结束标志建表","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 结点类型定义","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 综合对比","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 综合辨析","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 表尾访问复杂度","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 表满判定","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 表长定义","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 评价指标","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 过程识别","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 逆序对计算","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 逆置与头指针","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 逆置方法比较","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 逻辑结构与存储结构","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 链尾标记约定","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 链表算法","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 链表顺序表删除对比","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 随机存取","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 静态与动态分配","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 顺序存储特性","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 顺序表与链表对比","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 顺序表推演","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 顺序表操作","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 频繁找前驱场景","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"经典题型 · 首元结点辨析","count":1,"subject":"数据结构","chapters":1,"cat":"精选题"},{"tag":"遍历应用","count":1,"subject":"数据结构","chapters":1,"cat":"课本题"}],"untagged":1010,"untaggedNames":["易错陷阱","概念辨析","综合"],"catOrder":["精选题","典例","课本题","真题","拓展题","改编题"]};
+  const SUB_COLOR = {"数据结构":"#2f6f4e","计算机组成原理":"#a8621a","操作系统":"#2b5b8a","计算机网络":"#7a3f6d"};
+  const CAT_COLOR = {"精选题":"#c2703a","典例":"#8d6e3a","课本题":"#3f7f5a","真题":"#b23b3b","拓展题":"#2f7f97","改编题":"#6b5aa8"};
+  const DIFF_COLOR = {"易":"#5f9e77","中":"#d9a441","难":"#b9573f","较易":"#7fb08c","较难":"#c0714f"};
+  const FREQ_COLOR = {"high":"#b23b3b","mid":"#d9a441","low":"#8fa9a1"};
+  const FREQ_NAME = {"high":"高频","mid":"中频","low":"低频"};
+  const DIFF_NAME = {"易":"易","中":"中等","难":"偏难","较易":"较易","较难":"较难"};
+  const SYLLABUS = {"数据结构":45,"计算机组成原理":45,"操作系统":35,"计算机网络":25};
+
+  const fmt = (n) => n.toLocaleString("zh-CN");
+  const shortTag = (tag) => String(tag).replace(/^[^·]*·\s*/, "").trim() || String(tag);
+  const pct = (n, t) => t ? (n / t * 100) : 0;
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+  /* ---------- 顶部 KPI ---------- */
+  document.getElementById("kpis").innerHTML = [
+    ["总题量", fmt(D.total), "题", "六类 · 四科"],
+    ["考点数", fmt(D.tags.length), "个", D.untagged ? `另有 ${fmt(D.untagged)} 题待标注考点` : "题库标签去重"],
+    ["章节数", fmt(D.chapters.length), "章", "跨 " + D.subjects.length + " 科"],
+    ["平均练透度", (D.tags.length ? (D.total - D.untagged) / D.tags.length : 0).toFixed(1), "题/考点", "已标注题目被覆盖的程度"],
+  ].map(([k, v, unit, sub]) => `<div class="kpi"><span>${k}</span><b>${v}<small style="font-size:12px;color:var(--muted);font-weight:400"> ${unit}</small></b><span>${sub}</span></div>`).join("");
+
+  /* ---------- 通用：条形榜 ---------- */
+  function barList(items, opts){
+    const o = Object.assign({color:"#2f6f4e", unit:"题", max:0, clickable:false}, opts || {});
+    const max = o.max || Math.max(1, ...items.map((it) => it.value));
+    return `<div class="bars">` + items.map((it) => {
+      const w = Math.max(1.5, pct(it.value, max));
+      const color = it.color || o.color;
+      return `<div class="bar-row${o.clickable ? " clickable" : ""}" ${it.key ? `data-key="${esc(it.key)}"` : ""} title="${esc(it.label)} · ${fmt(it.value)} ${o.unit}">`
+        + `<span class="lab">${esc(it.label)}</span>`
+        + `<span class="track"><i class="fill" style="width:${w}%;background:${color}"></i></span>`
+        + `<span class="val">${fmt(it.value)}</span></div>`;
+    }).join("") + `</div>`;
+  }
+
+  /* ---------- 四科 vs 考纲 ---------- */
+  (function(){
+    const totalSyl = Object.values(SYLLABUS).reduce((a, b) => a + b, 0);
+    const rows = D.subjects.map((s) => {
+      const actual = pct(s.count, D.total), expect = pct(SYLLABUS[s.name] || 0, totalSyl);
+      const color = SUB_COLOR[s.name] || "#2f6f4e";
+      return `<div class="dual-row">
+        <div class="dual-head"><b>${esc(s.name)}</b><span>${fmt(s.count)} 题 · 实际 ${actual.toFixed(1)}% / 应占 ${expect.toFixed(1)}%</span></div>
+        <div class="line"><i style="width:${Math.max(1.5, actual)}%;background:${color}"></i></div>
+        <div class="line"><i style="width:${Math.max(1.5, expect)}%;background:#d9d5c8"></i></div>
+        <div class="legend-mini"><span>彩：当前题量</span><span>灰：考纲分值</span>${actual + 3 < expect ? `<span>缺口 ≈ ${Math.round((expect - actual) / 100 * D.total)} 题</span>` : `<span>已覆盖</span>`}</div>
+      </div>`;
+    }).join("");
+    document.getElementById("subjectVsSyllabus").innerHTML = `<div class="dual">${rows}</div>`;
+  })();
+
+  /* ---------- 章节题量榜 ---------- */
+  let chapterFilter = "全部";
+  function renderChapterBars(){
+    const chips = ["全部"].concat(D.subjects.map((s) => s.name));
+    document.getElementById("chapterChips").innerHTML = chips.map((name) =>
+      `<button class="chip" type="button" data-sub="${esc(name)}" aria-pressed="${chapterFilter === name}">${esc(name)}</button>`).join("");
+    document.querySelectorAll("#chapterChips .chip").forEach((b) => b.addEventListener("click", () => {
+      chapterFilter = b.dataset.sub; renderChapterBars();
+    }));
+    const list = D.chapters.filter((c) => chapterFilter === "全部" || c.subject === chapterFilter);
+    const sorted = list.slice().sort((a, b) => b.tags - a.tags || b.count - a.count);
+    document.getElementById("chapterBars").innerHTML = `<div class="bars">` + sorted.map((c) => {
+      const max = Math.max(1, ...sorted.map((x) => x.tags));
+      return `<div class="bar-row clickable" data-key="${esc(c.subject + "||" + c.chapter)}"
+          title="${esc(c.chapter)} · ${c.count} 题 · ${c.tags} 考点${c.untagged ? " · 未标注 " + c.untagged : ""}">
+        <span class="lab">${esc(c.chapter)}</span>
+        <span class="track"><i class="fill" style="width:${Math.max(1.5, pct(c.tags, max)).toFixed(1)}%;background:${SUB_COLOR[c.subject]}"></i></span>
+        <span class="val">${c.tags} 点 / ${c.count} 题</span></div>`;
+    }).join("") + `</div>`;
+    document.querySelectorAll("#chapterBars .bar-row[data-key]").forEach((row) => {
+      row.addEventListener("click", () => {
+        const [subject, chapter] = row.dataset.key.split("||");
+        goPractice(subject, chapter, "");
+      });
+    });
+  }
+  renderChapterBars();
+
+  /* ---------- 类别环形图 ---------- */
+  (function(){
+    const items = D.cats.filter((c) => c.count > 0);
+    const r = 62, cx = 78, cy = 78, C = 2 * Math.PI * r;
+    let offset = 0;
+    const arcs = items.map((it) => {
+      const len = pct(it.count, D.total) / 100 * C;
+      const seg = `<circle r="${r}" cx="${cx}" cy="${cy}" fill="none" stroke="${CAT_COLOR[it.name] || "#888"}" stroke-width="20"
+        stroke-dasharray="${Math.max(0, len - 1.5)} ${C - len + 1.5}" stroke-dashoffset="${-offset}" transform="rotate(-90 ${cx} ${cy})"></circle>`;
+      offset += len; return seg;
+    }).join("");
+    const legend = items.map((it) => `<div><i style="background:${CAT_COLOR[it.name] || "#888"}"></i>${esc(it.name)}<span class="v">${fmt(it.count)} · ${pct(it.count, D.total).toFixed(1)}%</span></div>`).join("");
+    document.getElementById("catDonut").innerHTML =
+      `<svg width="156" height="156" viewBox="0 0 156 156" role="img" aria-label="题目类别分布">
+         <circle r="${r}" cx="${cx}" cy="${cy}" fill="none" stroke="#f1efe7" stroke-width="20"></circle>${arcs}
+         <text x="${cx}" y="${cy - 4}" text-anchor="middle" font-size="22" font-weight="600" fill="var(--ink)">${fmt(D.total)}</text>
+         <text x="${cx}" y="${cy + 15}" text-anchor="middle" font-size="11.5" fill="var(--muted)">题</text>
+       </svg><div class="donut-legend">${legend}</div>`;
+  })();
+
+  /* ---------- 难度 / 考频 / 来源 ---------- */
+  function renderStack(elId, legId, items, colors, nameMap){
+    const total = items.reduce((s, i) => s + i.count, 0);
+    document.getElementById(elId).innerHTML = items.map((it) =>
+      `<i style="width:${pct(it.count, total)}%;background:${colors[it.name] || "#bbb"}" title="${esc(it.name)} ${fmt(it.count)} 题"></i>`).join("");
+    document.getElementById(legId).innerHTML = items.map((it) =>
+      `<span><i style="background:${colors[it.name] || "#bbb"}"></i>${esc((nameMap && nameMap[it.name]) || it.name)} <b>${fmt(it.count)}</b> · ${pct(it.count, total).toFixed(1)}%</span>`).join("");
+  }
+  renderStack("diffStack", "diffLegend", D.diffs, DIFF_COLOR, DIFF_NAME);
+  renderStack("freqStack", "freqLegend", D.freqs, FREQ_COLOR, FREQ_NAME);
+  document.getElementById("sourceBars").innerHTML = barList(
+    D.sources.map((s) => ({label: s.name, value: s.count})), {color: "#8b8577", max: D.sources[0] ? D.sources[0].count : 1});
+
+  /* ---------- 热力矩阵 ---------- */
+  (function(){
+    const rows = D.chapters.slice();
+    const max = Math.max(1, ...rows.flatMap((r) => D.catOrder.map((c) => (r.cats[c] || 0))));
+    const head = `<tr><th></th>${D.catOrder.map((c) => `<th>${esc(c)}</th>`).join("")}<th>合计</th></tr>`;
+    const body = rows.map((r) => {
+      const cells = D.catOrder.map((c) => {
+        const v = r.cats[c] || 0;
+        if (!v) return `<td class="zero" title="${esc(r.chapter)} · ${esc(c)}：0">·</td>`;
+        const a = 0.12 + 0.85 * Math.pow(v / max, 0.6);
+        const dark = a > 0.55;
+        return `<td style="background:rgba(47,111,78,${a.toFixed(2)});color:${dark ? "#fff" : "#1d1c19"}" title="${esc(r.chapter)} · ${esc(c)}：${v} 题">${v}</td>`;
+      }).join("");
+      return `<tr><th class="rowh">${esc(r.chapter)}</th>${cells}<th>${r.count}</th></tr>`;
+    }).join("");
+    document.getElementById("heatmap").innerHTML = `<table><thead>${head}</thead><tbody>${body}</tbody></table>`;
+  })();
+
+  /* ---------- 树图 ---------- */
+  (function(){
+    const W = 1000, H = 420;
+    const MIN = 5;
+    const head = D.tags.filter((t) => t.count >= MIN).map((t) => ({label: shortTag(t.tag), value: t.count, subject: t.subject, cat: t.cat}));
+    const restList = D.tags.filter((t) => t.count < MIN);
+    const restSum = restList.reduce((sum, t) => sum + t.count, 0);
+    const items = head;
+    document.getElementById("treemapNote").innerHTML = `图中 ${head.length} 个考点的题量都 ≥ ${MIN} 题（合计 ${fmt(head.reduce((a, b) => a + b.value, 0))} 题）；另有 ${restList.length} 个考点每题量不足 ${MIN} 题（合计 ${fmt(restSum)} 题），见下方长尾分布。只标到汇总标签（${D.untaggedNames.join(" / ")}）的 ${fmt(D.untagged)} 题没有具体考点，不计入树图。`;
+    const rects = squarify(items, W, H);
+    const maxCount = Math.max(...head.map((t) => t.value));
+    document.getElementById("treemap").innerHTML = rects.map((r) => {
+      const wPct = r.w / W * 100, hPct = r.h / H * 100;
+      const ratio = Math.pow(r.value / maxCount, 0.55);
+      const light = 84 - 46 * ratio;
+      const color = `hsl(150 34% ${light.toFixed(1)}%)`;
+      let text = "";
+      if (r.w > 58 && r.h > 22) text += `<b>${esc(r.label)}</b>`;
+      if (r.w > 70 && r.h > 40) text += `<span>${r.value} 题</span>`;
+      return `<div class="cell" style="left:${(r.x / W * 100).toFixed(3)}%;top:${(r.y / H * 100).toFixed(3)}%;width:calc(${wPct.toFixed(3)}% - 2px);height:calc(${hPct.toFixed(3)}% - 2px);background:${color}"
+        title="${esc(r.label)} · ${esc(r.subject)} · ${esc(r.cat)} · ${r.value} 题">${text}</div>`;
+    }).join("");
+    document.getElementById("treemapLegend").innerHTML =
+      `<span><i style="background:hsl(150 34% 78%)"></i>题少</span><span><i style="background:hsl(150 34% 52%)"></i>题多</span>`
+      + D.subjects.map((s) => `<span style="margin-left:8px">${esc(s.name)} ${s.tags ? s.tags + " 考点" : "待补标"}</span>`).join("");
+  })();
+
+  /* 平方化树图：先按面积排序，再逐行列排，保持接近正方形 */
+  function squarify(items, W, H){
+    const list = items.slice().sort((a, b) => b.value - a.value);
+    const total = list.reduce((s, i) => s + i.value, 0) || 1;
+    const scale = (W * H) / total;
+    let nodes = list.map((i) => Object.assign({area: i.value * scale}, i));
+    let x = 0, y = 0, w = W, h = H;
+    const out = [], row = [];
+    const worst = (arr, side) => {
+      if (!arr.length) return Infinity;
+      const s = arr.reduce((a, b) => a + b.area, 0);
+      const mx = Math.max(...arr.map((r) => r.area)), mn = Math.min(...arr.map((r) => r.area));
+      return Math.max((side * side * mx) / (s * s), (s * s) / (side * side * mn));
+    };
+    const place = () => {
+      if (!row.length) return;
+      const s = row.reduce((a, b) => a + b.area, 0);
+      if (w >= h) {
+        const rw = Math.min(w, s / Math.max(h, 1e-6));
+        let oy = y;
+        row.forEach((r) => { const rh = Math.min(h - (oy - y), r.area / Math.max(rw, 1e-6)); out.push({label: r.label, value: r.value, subject: r.subject, x, y: oy, w: rw, h: rh}); oy += rh; });
+        x += rw; w -= rw;
+      } else {
+        const rh = Math.min(h, s / Math.max(w, 1e-6));
+        let ox = x;
+        row.forEach((r) => { const rw = Math.min(w - (ox - x), r.area / Math.max(rh, 1e-6)); out.push({label: r.label, value: r.value, subject: r.subject, x: ox, y, w: rw, h: rh}); ox += rw; });
+        y += rh; h -= rh;
+      }
+      row.length = 0;
+    };
+    while (nodes.length) {
+      const side = Math.max(1, Math.min(w, h));
+      if (!row.length) { row.push(nodes.shift()); continue; }
+      if (worst(row.concat([nodes[0]]), side) <= worst(row, side)) row.push(nodes.shift());
+      else place();
+    }
+    place();
+    return out.filter((r) => r.w > 0.5 && r.h > 0.5);
+  }
+
+  /* ---------- 考点标注覆盖 ---------- */
+  (function(){
+    const ratio = pct(D.untagged, D.total);
+    document.getElementById("tagCoverNote").innerHTML = D.untagged
+      ? `共 <b>${fmt(D.untagged)}</b> 题（${ratio.toFixed(1)}%）只标到汇总标签（${esc(D.untaggedNames.join(" / "))}），没落到具体知识点，因此不进树图、也不计入考点数。下表按未标注比例列出章节——补标签的成本远低于补题，建议先把这些题归到考点上。`
+      : `全部题目都已有具体考点标签，树图与考点数即全量覆盖。`;
+    const rows = D.chapters.filter((c) => c.untagged > 0)
+      .sort((a, b) => (b.untagged / b.count) - (a.untagged / a.count) || b.untagged - a.untagged)
+      .slice(0, 12);
+    if (!rows.length) { document.getElementById("tagCoverTable").innerHTML = `<p class="empty-note" style="color:var(--muted);font-size:13px">无需补标。</p>`; return; }
+    document.getElementById("tagCoverTable").innerHTML = `<table class="data"><thead><tr>
+      <th>科目</th><th>章节</th><th>题量</th><th>未标注</th><th>占比</th><th>已标考点</th><th>状态</th></tr></thead><tbody>`
+      + rows.map((c) => {
+        const r = pct(c.untagged, c.count);
+        const pill = r >= 60 ? `<span class="pill warn">优先补标</span>` : (r >= 25 ? `<span class="pill">部分补标</span>` : `<span class="pill ok">基本就绪</span>`);
+        return `<tr><td>${esc(c.subject)}</td><td>${esc(c.chapter)}</td><td style="font-variant-numeric:tabular-nums">${c.count}</td>
+          <td style="font-variant-numeric:tabular-nums">${c.untagged}</td><td style="font-variant-numeric:tabular-nums">${r.toFixed(0)}%</td>
+          <td style="font-variant-numeric:tabular-nums">${c.tags}</td><td>${pill}</td></tr>`;
+      }).join("") + `</tbody></table>`;
+  })();
+
+  /* ---------- 考点长尾分布 ---------- */
+  (function(){
+    const buckets = [
+      {label: "只有 1 题", test: (c) => c === 1},
+      {label: "2–3 题", test: (c) => c >= 2 && c <= 3},
+      {label: "4–7 题", test: (c) => c >= 4 && c <= 7},
+      {label: "8–15 题", test: (c) => c >= 8 && c <= 15},
+      {label: "16 题以上", test: (c) => c >= 16},
+    ];
+    const rows = buckets.map((b) => {
+      const items = D.tags.filter((t) => b.test(t.count));
+      return {label: b.label, value: items.length, qs: items.reduce((s, t) => s + t.count, 0)};
+    });
+    const max = Math.max(...rows.map((r) => r.value));
+    document.getElementById("longTail").innerHTML = `<div class="bars">` + rows.map((r) =>
+      `<div class="bar-row" title="${r.label}：${r.value} 个考点 / ${r.qs} 题">
+         <span class="lab">${r.label}</span>
+         <span class="track"><i class="fill" style="width:${pct(r.value, max).toFixed(1)}%;background:${r.value === rows[0].value ? "#c2703a" : "#b9b3a4"}"></i></span>
+         <span class="val">${r.value} 个</span>
+       </div>`).join("") + `<div class="bar-row" style="grid-template-columns:186px 1fr 200px;color:var(--muted)">
+         <span class="lab" style="color:var(--muted)">题量合计</span><span></span><span class="val">${fmt(rows.reduce((s, r) => s + r.qs, 0))} 题</span></div></div>`;
+    const single = rows[0].value, total = D.tags.length;
+    document.getElementById("longTailNote").innerHTML = `${total} 个考点里，有 <b>${single}</b> 个只对应 1 道题（占 ${pct(single, total).toFixed(0)}%），平均每个考点只摊到 ${((D.total - D.untagged) / total).toFixed(1)} 题。也就是说题库现在"面铺得开、点扎不深"，下一步应优先把单题考点补齐到 3–5 题，而不是继续加新知识点。`;
+  })();
+
+  /* ---------- 考点明细表 ---------- */
+  (function(){
+    const rows = D.tags.slice(0, 20);
+    document.getElementById("tagTable").innerHTML = `<table class="data"><thead><tr>
+      <th>考点</th><th>科目</th><th>题量</th><th>跨章节</th><th>主类别</th></tr></thead><tbody>`
+      + rows.map((t) => `<tr><td>${esc(shortTag(t.tag))}</td>
+        <td><span class="pill" style="border-color:${SUB_COLOR[t.subject]};color:${SUB_COLOR[t.subject]}">${esc(t.subject)}</span></td>
+        <td style="font-variant-numeric:tabular-nums">${t.count}</td>
+        <td style="font-variant-numeric:tabular-nums">${t.chapters}</td>
+        <td style="color:var(--muted)">${esc(t.cat)}</td></tr>`).join("")
+      + `</tbody></table>`;
+  })();
+
+  /* ---------- 各科考点密度 ---------- */
+  (function(){
+    const rows = D.subjects.map((s) => {
+      const chs = D.chapters.filter((c) => c.subject === s.name);
+      const perChapter = chs.length ? (s.count / chs.length) : 0;
+      const perTag = s.tags ? (s.count / s.tags) : 0;
+      return `<div class="dual-row">
+        <div class="dual-head"><b>${esc(s.name)}</b><span>${s.chapters} 章 · ${s.tags ? s.tags + " 考点" : "考点待补标"} · ${fmt(s.count)} 题</span></div>
+        <div class="line"><i style="width:${pct(perChapter, 120)}%;background:${SUB_COLOR[s.name]}"></i></div>
+        <div class="legend-mini"><span>章均 ${perChapter.toFixed(1)} 题</span>${s.untagged ? `<span>未标注 ${s.untagged} 题</span>` : ""}${s.tags ? `<span>考点均 ${perTag.toFixed(1)} 题</span>` : ""}</div>
+      </div>`;
+    }).join("");
+    document.getElementById("subjectDensity").innerHTML = rows;
+  })();
+
+  /* ---------- 章节标注结构 ---------- */
+  (function(){
+    const rows = D.chapters.slice().sort((a, b) => b.count - a.count).slice(0, 20);
+    const max = Math.max(...rows.map((r) => r.count));
+    document.getElementById("tagMix").innerHTML = `<div class="bars">` + rows.map((c) => {
+      const tagged = c.count - c.untagged;
+      const tp = pct(tagged, max), up = pct(c.untagged, max);
+      return `<div class="bar-row" style="grid-template-columns:186px 1fr 116px" title="${esc(c.chapter)} · 已标 ${tagged} 题 · 未标注 ${c.untagged} 题">
+        <span class="lab">${esc(c.chapter)}</span>
+        <span class="track" style="display:flex">
+          <i class="fill" style="width:${tp.toFixed(1)}%;background:${SUB_COLOR[c.subject]}"></i>
+          <i class="fill" style="width:${up.toFixed(1)}%;background:#c2703a"></i>
+        </span>
+        <span class="val">${tagged} / ${c.count}</span></div>`;
+    }).join("") + `</div>`;
+  })();
+
+  /* ---------- 缺口清单 ---------- */
+  (function(){
+    const scored = D.chapters.map((c) => {
+      const untagRate = c.count ? c.untagged / c.count : 0;
+      let priority = 9, status, action;
+      if (c.count >= 20 && untagRate >= 0.6) {
+        priority = 0; status = `<span class="pill warn">先补标签</span>`; action = "把这卷题按考点重标，再谈补题";
+      } else if (c.count >= 8 && c.count < 20) {
+        priority = 1; status = `<span class="pill warn">优先补题</span>`; action = "整章补 1 卷（100 题）";
+      } else if (c.count >= 20 && c.tags < 6) {
+        priority = 2; status = `<span class="pill">题型单一</span>`; action = "补 3–5 个考点，各 5 题";
+      } else if (c.count >= 8) {
+        priority = 3; status = `<span class="pill ok">结构正常</span>`; action = "补真题类与拓展题";
+      }
+      return Object.assign({}, c, {untagRate, priority, status, action});
+    }).filter((c) => c.priority < 3)
+      .sort((a, b) => a.priority - b.priority || (a.priority === 0 ? b.count - a.count : a.count - b.count))
+      .slice(0, 12);
+    document.getElementById("gapTable").innerHTML = `<table class="data"><thead><tr>
+      <th>科目</th><th>章节</th><th>题量</th><th>考点数</th><th>未标注</th><th>状态</th><th>建议</th></tr></thead><tbody>`
+      + scored.map((c) => `<tr><td>${esc(c.subject)}</td><td>${esc(c.chapter)}</td>
+        <td style="font-variant-numeric:tabular-nums">${c.count}</td>
+        <td style="font-variant-numeric:tabular-nums">${c.tags}</td>
+        <td style="font-variant-numeric:tabular-nums">${(c.untagRate * 100).toFixed(0)}%</td>
+        <td>${c.status}</td><td style="color:var(--muted)">${c.action}</td></tr>`).join("")
+      + `</tbody></table>`;
+  })();
+
+  /* ---------- 跳转刷题页 ---------- */
+  function goPractice(subject, chapter, tag){
+    const mapped = subject === "计算机组成原理" ? "组成原理" : subject;
+    try {
+      localStorage.setItem("cs408-quiz-view-v1", JSON.stringify({
+        subject: mapped || "全部", chapter: chapter || "全部章节", tag: tag || "", cat: "", size: "all", wrongFilter: "all",
+      }));
+    } catch (error) { /* 隐私模式下忽略 */ }
+    location.href = "27-408选择题自测.html";
+  }
+
+  /* ---------- Tab 切换 ---------- */
+  const tabs = [...document.querySelectorAll(".tab")];
+  function setTab(name){
+    tabs.forEach((t) => t.setAttribute("aria-selected", String(t.dataset.tab === name)));
+    document.getElementById("viewQ").hidden = name !== "q";
+    document.getElementById("viewK").hidden = name !== "k";
+    document.getElementById("tabNote").textContent = name === "q" ? "看题量与题型结构" : "看知识点覆盖与缺口";
+    try { history.replaceState(null, "", "#" + (name === "q" ? "题目" : "考点")); } catch (error) {}
+  }
+  tabs.forEach((t) => t.addEventListener("click", () => setTab(t.dataset.tab)));
+  if (location.hash.indexOf("考点") >= 0) setTab("k");
+})();
+</script>
+</body>
+</html>

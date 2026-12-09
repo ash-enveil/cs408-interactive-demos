@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>栈与队列可视化（顺序栈 / 循环队列 / 中缀转后缀）</title>
+<style>
+  :root {
+    --bg: #0b1220; --panel: #131c2e; --panel2: #182338; --line: #26344f;
+    --ink: #e8eefc; --muted: #93a3c4; --accent: #4f8bff; --accent2: #33d6a6;
+    --warn: #ffb454; --danger: #ff6b6b; --cell: #1d2b46;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 26px 20px 60px; background: var(--bg); color: var(--ink);
+    font: 15px/1.7 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  .wrap { max-width: 1080px; margin: 0 auto; }
+  a.back { color: var(--muted); font-size: 13px; text-decoration: none; }
+  a.back:hover { color: var(--accent); }
+  h1 { margin: 10px 0 6px; font-size: 26px; letter-spacing: -.02em; }
+  .sub { margin: 0; color: var(--muted); font-size: 13.5px; }
+  .tabs { display: inline-flex; gap: 6px; margin: 18px 0 14px; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); flex-wrap: wrap; }
+  .tab { padding: 8px 16px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-size: 14px; font-weight: 600; cursor: pointer; }
+  .tab[aria-selected="true"] { color: #06121f; background: var(--accent2); }
+  .pane { padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); }
+  .pane[hidden] { display: none; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+  .btn { padding: 7px 13px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel2); color: var(--ink); font-size: 13px; cursor: pointer; }
+  .btn:hover { border-color: var(--accent); color: #cfe0ff; }
+  .btn.primary { border-color: transparent; background: var(--accent); color: #04101f; font-weight: 600; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .stat { margin-left: auto; color: var(--muted); font-size: 12.5px; }
+  .stat b { color: var(--accent2); }
+  .stage { padding: 18px 12px; border: 1px solid var(--line); border-radius: 12px; background: #0e1626; overflow-x: auto; }
+  .cells { display: flex; align-items: flex-end; gap: 6px; min-height: 88px; }
+  .cell { position: relative; width: 54px; padding: 10px 0 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--cell); text-align: center; font-weight: 700; transition: transform .18s, border-color .18s, background .18s; }
+  .cell small { display: block; margin-top: 4px; color: var(--muted); font-size: 10.5px; font-weight: 400; }
+  .cell.hot { border-color: var(--accent); background: #1b3355; transform: translateY(-6px); }
+  .cell.new { border-color: var(--accent2); background: #14352c; }
+  .cell.gone { border-color: var(--danger); background: #351c22; opacity: .55; }
+  .cell.fp { border-color: var(--warn); background: #33280f; }
+  .cell.bad { border-color: var(--danger); background: #351c22; }
+  .void { color: var(--muted); font-size: 13px; }
+  .log { margin-top: 14px; padding: 12px 14px; border-left: 3px solid var(--accent); border-radius: 0 10px 10px 0; background: #0f1a2d; font-size: 13.5px; }
+  .log b { color: var(--accent); }
+  .log .warn { color: var(--warn); }
+  .log .bad { color: var(--danger); }
+  svg { display: block; width: 100%; height: auto; }
+  .nodebox { fill: var(--cell); stroke: var(--line); }
+  .nodebox.hot { fill: #1b3355; stroke: var(--accent); }
+  .nodebox.new { fill: #14352c; stroke: var(--accent2); }
+  .nodebox.fp { fill: #33280f; stroke: var(--warn); }
+  .nodetext { fill: var(--ink); font-size: 14px; font-weight: 700; text-anchor: middle; }
+  .subtext { fill: var(--muted); font-size: 11px; text-anchor: middle; }
+  .link { fill: none; stroke: #557099; stroke-width: 2; marker-end: url(#arrow); }
+  .link.hot { stroke: var(--accent2); stroke-width: 2.6; }
+  .lbl { fill: var(--accent2); font-size: 11px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; }
+  th { color: var(--muted); font-weight: 600; font-size: 12.5px; }
+  td.hot { color: var(--accent2); font-weight: 600; }
+  .hint { margin: 12px 0 0; color: var(--muted); font-size: 12.5px; }
+  .kbd { padding: 1px 6px; border: 1px solid var(--line); border-radius: 5px; font-size: 11.5px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+  .seg button { padding: 6px 11px; border: 0; background: var(--panel2); color: var(--muted); font-size: 12.5px; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: #04101f; font-weight: 600; }
+  footer { margin-top: 20px; color: var(--muted); font-size: 12px; line-height: 1.9; }
+  @media (max-width: 680px) {
+    body { padding: 18px 12px 44px; }
+    .cell { width: 44px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="./index.html">← 返回演示导航</a>
+  <h1>栈与队列可视化</h1>
+  <p class="sub">顺序栈的 top 上下溢、循环队列的判空判满三方案、中缀转后缀时运算符栈的进出 —— 408 选择题最爱在这里设陷阱。</p>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="tabStack" aria-selected="true" aria-controls="paneStack">顺序栈</button>
+    <button class="tab" role="tab" id="tabQueue" aria-selected="false" aria-controls="paneQueue">循环队列</button>
+    <button class="tab" role="tab" id="tabExpr" aria-selected="false" aria-controls="paneExpr">中缀转后缀</button>
+  </div>
+
+  <section class="pane" id="paneStack" role="tabpanel" aria-labelledby="tabStack">
+    <div class="bar">
+      <button class="btn primary" id="sPush">Push</button>
+      <button class="btn" id="sPop">Pop</button>
+      <button class="btn" id="sFill">填满</button>
+      <button class="btn" id="sReset">重置</button>
+      <span class="stat">top = <b id="sTop">-1</b> · 元素 <b id="sCount">0</b> / <b id="sCap">8</b></span>
+    </div>
+    <div class="stage"><div class="cells" id="sCells"></div></div>
+    <div class="log" id="sLog"><b>现状</b>：空栈 top = -1。push 先 <code>++top</code> 再写入，pop 先取值再 <code>--top</code>。</div>
+    <p class="hint">top 永远指向栈顶元素，不是「下一个空位」。把它当空位写，是这道题最常见的错误。共享栈：两个栈底分别在两端，<code>top1 + 1 == top2</code> 才算满。</p>
+  </section>
+
+  <section class="pane" id="paneQueue" role="tabpanel" aria-labelledby="tabQueue" hidden>
+    <div class="bar">
+      <button class="btn primary" id="qIn">入队</button>
+      <button class="btn" id="qOut">出队</button>
+      <button class="btn" id="qReset">重置</button>
+      <span class="seg" id="qMode">
+        <button data-mode="sacrifice" aria-pressed="true">牺牲一个单元</button>
+        <button data-mode="size" aria-pressed="false">设 size</button>
+        <button data-mode="tag" aria-pressed="false">设 tag</button>
+      </span>
+      <span class="stat">front = <b id="qFront">0</b> · rear = <b id="qRear">0</b> · 长度 <b id="qLen">0</b> / <b id="qCap">7</b></span>
+    </div>
+    <div class="stage"><svg id="qSvg" viewBox="0 0 900 290" role="img" aria-label="循环队列环形示意"></svg></div>
+    <div class="log" id="qLog"><b>牺牲一个单元</b>：数组长 8，最多存 7 个。<code>rear = (rear + 1) % 8</code>，队满当 <code>(rear + 1) % 8 == front</code>，队空当 <code>rear == front</code>，长度 <code>(rear - front + 8) % 8</code>。</div>
+    <p class="hint">三种方案只换判断条件，不换取模递推：<span class="kbd">size</span> 方案靠计数器区分空满；<span class="kbd">tag</span> 方案用「上次操作是入队(1)还是出队(0)」区分。</p>
+  </section>
+
+  <section class="pane" id="paneExpr" role="tabpanel" aria-labelledby="tabExpr" hidden>
+    <div class="bar">
+      <button class="btn primary" id="eStep">单步</button>
+      <button class="btn" id="eRun">自动</button>
+      <button class="btn" id="eReset">重置</button>
+      <span class="stat">已扫描 <b id="eScan">0</b> / <b id="eTotal">11</b></span>
+    </div>
+    <div class="stage">
+      <svg id="eSvg" viewBox="0 0 900 230" role="img" aria-label="中缀转后缀的运算符栈与输出"></svg>
+    </div>
+    <table>
+      <thead><tr><th>步骤</th><th>读入</th><th>动作</th><th>运算符栈</th><th>后缀输出</th></tr></thead>
+      <tbody id="eBody"></tbody>
+    </table>
+    <div class="log" id="eLog"><b>规则</b>：操作数直接输出；运算符在栈顶优先级 <b>不低于</b>自己时先弹栈再入栈；<code>(</code> 直接入栈，遇 <code>)</code> 弹到 <code>(</code> 为止；扫完把栈里剩余运算符全部弹出。</div>
+    <p class="hint">「不低于」三个字决定稳定性：同级运算符要弹，所以后缀里同级的顺序与原式一致。括号本身不进输出。</p>
+  </section>
+
+  <footer>
+    全部原生 JS 绘制，断网可用。配套练习：29 号 408 真题专练里「栈和队列」知识块，考频最高的是循环队列判空判满与中缀/后缀转换。
+  </footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+
+  /* ---------------- 标签切换 ---------------- */
+  const tabs = [
+    ["tabStack", "paneStack"],
+    ["tabQueue", "paneQueue"],
+    ["tabExpr", "paneExpr"],
+  ];
+  function selectTab(id) {
+    tabs.forEach(([tabId, paneId]) => {
+      const on = tabId === id;
+      $(tabId).setAttribute("aria-selected", on ? "true" : "false");
+      $(paneId).hidden = !on;
+    });
+  }
+  tabs.forEach(([tabId]) => $(tabId).addEventListener("click", () => selectTab(tabId)));
+
+  /* ---------------- 1. 顺序栈 ---------------- */
+  const CAP = 8;
+  const stack = { data: [], last: null };
+
+  function stackRender(note) {
+    const cells = [];
+    for (let i = 0; i < CAP; i++) {
+      const has = i < stack.data.length;
+      const cls = has && i === stack.data.length - 1 ? "new" : "";
+      cells.push(
+        `<div class="cell ${cls}">${has ? stack.data[i] : "∅"}<small>${i}</small></div>`
+      );
+    }
+    cells.push(`<div class="cell void" style="border-style:dashed;width:52px">top<br><small>${stack.data.length - 1}</small></div>`);
+    $("sCells").innerHTML = cells.join("");
+    $("sTop").textContent = String(stack.data.length - 1);
+    $("sCount").textContent = String(stack.data.length);
+    $("sCap").textContent = String(CAP);
+    if (note) $("sLog").innerHTML = note;
+  }
+
+  function stackPush(value) {
+    if (stack.data.length === CAP) {
+      stackRender(`<b class="bad">上溢</b>：<code>++top</code> 后 top = ${CAP}，已越过数组上界 data[${CAP}]，顺序栈必须提前判满再 push。`);
+      return;
+    }
+    stack.data.push(value);
+    stackRender(`<b>push ${value}</b>：<code>++top</code> 后 top = ${stack.data.length - 1}，data[${stack.data.length - 1}] = ${value}。栈顶始终就是新元素。`);
+  }
+
+  function stackPop() {
+    if (!stack.data.length) {
+      stackRender(`<b class="bad">下溢</b>：top = -1 表示空栈，此时再 pop 会读到 data[-1]，属于越界。判空条件是 <code>top == -1</code>。`);
+      return;
+    }
+    const value = stack.data.pop();
+    stackRender(`<b>pop → ${value}</b>：先取 data[top]，再 <code>--top</code>，现在 top = ${stack.data.length - 1}。被弹出的值不会从内存消失，但已不属于栈。`);
+  }
+
+  let stackSeq = 0;
+  $("sPush").addEventListener("click", () => stackPush(["A", "B", "C", "D", "E", "F", "G", "H", "I"][stackSeq++ % 9] || "X"));
+  $("sPop").addEventListener("click", stackPop);
+  $("sFill").addEventListener("click", () => {
+    while (stack.data.length < CAP) stack.data.push("ABCDEFGH"[stack.data.length]);
+    stackRender(`<b>填满</b>：top = ${CAP - 1} 时栈满，此时 <code>top == CAP - 1</code> 才是判满条件，不是 top == CAP。`);
+  });
+  $("sReset").addEventListener("click", () => { stack.data = []; stackSeq = 0; stackRender("<b>重置</b>：空栈 top = -1。"); });
+
+  /* ---------------- 2. 循环队列 ---------------- */
+  const MAX = 8;
+  const queue = { front: 0, rear: 0, size: 0, tag: 0, mode: "sacrifice", values: new Array(MAX).fill(null) };
+
+  function queueLen() {
+    if (queue.mode === "size") return queue.size;
+    return (queue.rear - queue.front + MAX) % MAX;
+  }
+  function queueIsFull() {
+    if (queue.mode === "sacrifice") return (queue.rear + 1) % MAX === queue.front;
+    if (queue.mode === "size") return queue.size === MAX;
+    return queue.rear === queue.front && queue.tag === 1;
+  }
+  function queueIsEmpty() {
+    if (queue.mode === "sacrifice") return queue.rear === queue.front;
+    if (queue.mode === "size") return queue.size === 0;
+    return queue.rear === queue.front && queue.tag === 0;
+  }
+
+  function queueDraw(note) {
+    const svg = $("qSvg");
+    const cx = 450, cy = 150, rx = 300, ry = 104;
+    const len = queueLen();
+    let out = `<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#557099"/></marker></defs>`;
+    out += `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="none" stroke="#22304a" stroke-width="14" />`;
+    out += `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="none" stroke="#2d3d5c" stroke-width="1" stroke-dasharray="3 7" />`;
+    for (let i = 0; i < MAX; i++) {
+      const angle = (-90 + i * 45) * Math.PI / 180;
+      const x = cx + rx * Math.cos(angle), y = cy + ry * Math.sin(angle);
+      const occupied = queue.values[i] !== null;
+      const isFP = i === queue.front, isRP = i === queue.rear;
+      const cls = isFP && isRP ? "new" : isFP || isRP ? "fp" : occupied ? "" : "";
+      out += `<rect class="nodebox ${cls}" x="${x - 34}" y="${y - 22}" width="68" height="44" rx="9" />`;
+      const mark = occupied ? queue.values[i] : (isRP ? "空位" : "∅");
+      out += `<text class="nodetext" x="${x}" y="${y - 2}">${mark}</text>`;
+      out += `<text class="subtext" x="${x}" y="${y + 14}">[${i}]</text>`;
+      if (isFP) out += `<text class="lbl" x="${x}" y="${y - 30}" text-anchor="middle">front</text>`;
+      if (isRP) out += `<text class="lbl" x="${x}" y="${y + 40}" text-anchor="middle">rear</text>`;
+    }
+    out += `<text x="${cx}" y="${cy - 6}" class="nodetext">长度 ${len}</text>`;
+    out += `<text x="${cx}" y="${cy + 16}" class="subtext">${queueIsEmpty() ? "队空" : queueIsFull() ? "队满" : "可入可出"}</text>`;
+
+    svg.innerHTML = out;
+    $("qFront").textContent = String(queue.front);
+    $("qRear").textContent = String(queue.rear);
+    $("qLen").textContent = String(len);
+    $("qCap").textContent = String(queue.mode === "sacrifice" ? MAX - 1 : MAX);
+    if (note) $("qLog").innerHTML = note;
+  }
+
+  let queueSeq = 0;
+  $("qIn").addEventListener("click", () => {
+    if (queueIsFull()) {
+      queueDraw(`<b class="bad">队满</b>：rear = ${queue.rear}，按「牺牲一个单元」的口径 <code>(rear + 1) % 8 = ${(queue.rear + 1) % MAX}</code> 正好等于 front = ${queue.front}，不能再入队。`);
+      return;
+    }
+    const value = "ABCDEFGHIJ"[queueSeq++ % 10];
+    queue.values[queue.rear] = value;
+    const old = queue.rear;
+    queue.rear = (queue.rear + 1) % MAX;
+    queue.size = Math.min(MAX, queue.size + 1);
+    queue.tag = 1;
+    queueDraw(`<b>入队 ${value}</b>：先写 data[${old}]，再 <code>rear = (rear + 1) % 8 = ${queue.rear}</code>。注意 rear 指向下一个空位。`);
+  });
+  $("qOut").addEventListener("click", () => {
+    if (queueIsEmpty()) {
+      queueDraw(`<b class="bad">队空</b>：front == rear == ${queue.front}，此时出队读到的是空位。判空条件只看 front 与 rear（或 size / tag）。`);
+      return;
+    }
+    const value = queue.values[queue.front];
+    queue.values[queue.front] = null;
+    const old = queue.front;
+    queue.front = (queue.front + 1) % MAX;
+    queue.size = Math.max(0, queue.size - 1);
+    queue.tag = 0;
+    queueDraw(`<b>出队 → ${value}</b>：取 data[${old}]，再 <code>front = (front + 1) % 8 = ${queue.front}</code>。取出的格子置空，但下标不回退。`);
+  });
+  $("qReset").addEventListener("click", () => {
+    queue.front = 0; queue.rear = 0; queue.size = 0; queue.tag = 0;
+    queue.values = new Array(MAX).fill(null); queueSeq = 0;
+    queueDraw("<b>重置</b>：front = rear = 0，队空。");
+  });
+  $("qMode").addEventListener("click", (event) => {
+    const btn = event.target.closest("button[data-mode]");
+    if (!btn) return;
+    queue.mode = btn.dataset.mode;
+    [...$("qMode").querySelectorAll("button")].forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+    const notes = {
+      sacrifice: `<b>牺牲一个单元</b>：数组长 8 只存 7 个。队空 <code>rear == front</code>，队满 <code>(rear + 1) % 8 == front</code>，长度 <code>(rear - front + 8) % 8</code>。`,
+      size: `<b>设 size</b>：不浪费单元，8 个都能用。队空 <code>size == 0</code>，队满 <code>size == 8</code>，长度直接读 size。入队 size+1，出队 size-1。`,
+      tag: `<b>设 tag</b>：front == rear 时看 tag。tag = 0（上次是出队）为队空，tag = 1（上次是入队）为队满。入队置 1，出队置 0。`,
+    };
+    queueDraw(notes[queue.mode]);
+  });
+
+  /* ---------------- 3. 中缀转后缀 ---------------- */
+  const EXPR = "3+4*2-(1+5)";
+  const PRIORITY = { "+": 1, "-": 1, "*": 2, "/": 2 };
+  const expr = { steps: [], index: 0 };
+
+  function buildSteps() {
+    const steps = [];
+    const ops = [];
+    let out = "";
+    const snapshot = (ch, act, extra) => steps.push({ ch, act, ops: ops.slice(), out, ...extra });
+    for (const ch of EXPR) {
+      if (/[0-9]/.test(ch)) {
+        out += ch;
+        snapshot(ch, "操作数直接输出");
+      } else if (ch === "(") {
+        ops.push(ch);
+        snapshot(ch, "左括号直接入栈");
+      } else if (ch === ")") {
+        let popped = "";
+        while (ops.length && ops[ops.length - 1] !== "(") popped += ops.pop();
+        out += popped;
+        ops.pop();
+        snapshot(ch, `弹栈到 <code>(</code> 为止：弹出 ${popped || "无"}，再丢掉 <code>(</code>`);
+      } else {
+        let popped = "";
+        while (ops.length && ops[ops.length - 1] !== "(" && PRIORITY[ops[ops.length - 1]] >= PRIORITY[ch]) {
+          popped += ops.pop();
+        }
+        out += popped;
+        ops.push(ch);
+        snapshot(ch, popped ? `栈顶优先级不低于 <code>${ch}</code>，先弹出 ${popped} 再入栈` : `栈顶优先级更低（或是左括号），<code>${ch}</code> 直接入栈`);
+      }
+    }
+    if (ops.length) {
+      let popped = "";
+      while (ops.length) popped += ops.pop();
+      out += popped;
+      steps.push({ ch: "结束", act: `扫完把栈里剩余运算符全部弹出：${popped}`, ops: [], out });
+    }
+    return steps;
+  }
+
+  function exprDraw() {
+    const svg = $("eSvg");
+    const step = expr.steps[expr.index];
+    const y = 74, boxW = 62, boxH = 40, gap = 14;
+    let out = `<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#557099"/></marker></defs>`;
+
+    out += `<text x="24" y="26" class="lbl">运算符栈（栈顶在右）</text>`;
+    const stackX = 24;
+    if (!step.ops.length) {
+      out += `<text x="${stackX}" y="${y + 6}" class="subtext" style="text-anchor:start">空栈</text>`;
+    }
+    step.ops.forEach((op, i) => {
+      const x = stackX + i * (boxW + gap);
+      out += `<rect class="nodebox ${i === step.ops.length - 1 ? "new" : ""}" x="${x}" y="${y - boxH / 2}" width="${boxW}" height="${boxH}" rx="9" />`;
+      out += `<text class="nodetext" x="${x + boxW / 2}" y="${y + 6}">${op}</text>`;
+    });
+
+    out += `<text x="24" y="150" class="lbl">后缀输出</text>`;
+    const chars = String(step.out).split("");
+    if (!chars.length) out += `<text x="120" y="156" class="subtext" style="text-anchor:start">（还没有输出）</text>`;
+    chars.forEach((c, i) => {
+      const x = 24 + i * 38;
+      out += `<rect class="nodebox" x="${x}" y="164" width="32" height="34" rx="7" />`;
+      out += `<text class="nodetext" x="${x + 16}" y="187">${c}</text>`;
+    });
+    svg.innerHTML = out;
+
+    $("eScan").textContent = String(expr.index + 1);
+    $("eTotal").textContent = String(expr.steps.length);
+    $("eLog").innerHTML = `<b>读入 ${step.ch}</b>：${step.act}。`;
+
+    const rows = [];
+    for (let i = 0; i <= expr.index; i++) {
+      const s = expr.steps[i];
+      rows.push(`<tr${i === expr.index ? ' class="hot"' : ""}><td>${i + 1}</td><td>${s.ch}</td><td>${s.act}</td><td>${s.ops.join(" ") || "—"}</td><td>${s.out || "—"}</td></tr>`);
+    }
+    $("eBody").innerHTML = rows.join("");
+    $("eStep").disabled = expr.index >= expr.steps.length - 1;
+    $("eRun").disabled = expr.index >= expr.steps.length - 1;
+  }
+
+  $("eStep").addEventListener("click", () => {
+    if (expr.index < expr.steps.length - 1) expr.index++;
+    exprDraw();
+  });
+  let exprTimer = null;
+  $("eRun").addEventListener("click", () => {
+    if (exprTimer) return;
+    exprTimer = setInterval(() => {
+      if (expr.index >= expr.steps.length - 1) {
+        clearInterval(exprTimer); exprTimer = null; return;
+      }
+      expr.index++;
+      exprDraw();
+    }, 700);
+  });
+  $("eReset").addEventListener("click", () => {
+    if (exprTimer) { clearInterval(exprTimer); exprTimer = null; }
+    expr.index = 0;
+    exprDraw();
+  });
+
+  /* ---------------- 初始化 ---------------- */
+  stackRender();
+  queueDraw();
+  expr.steps = buildSteps();
+  expr.index = 0;
+  exprDraw();
+
+  document.addEventListener("keydown", (event) => {
+    if (event.target.tagName === "INPUT") return;
+    if (event.code !== "Space") return;
+    const active = tabs.find(([tabId]) => $(tabId).getAttribute("aria-selected") === "true")[0];
+    event.preventDefault();
+    if (active === "tabStack") stackPush(["A", "B", "C", "D", "E", "F", "G", "H", "I"][stackSeq++ % 9] || "X");
+    else if (active === "tabQueue") $("qIn").click();
+    else $("eStep").click();
+  });
+})();
+</script>
+</body>
+</html>

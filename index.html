@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>408 学习台 · 知识点目录与刷题</title>
+<meta name="description" content="408 考研学习台：科目、章节、考点三级目录，31 个交互演示按考点挂载，2006 道选择题一个入口刷完，支持进度保存与离线使用。">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%232e6a4e'/><text x='16' y='22' font-size='13' fill='white' text-anchor='middle' font-family='sans-serif'>408</text></svg>">
+<style>
+  :root {
+    --bg: #f5f4ee;
+    --surface: #fffdf8;
+    --surface-2: #faf8f2;
+    --ink: #1b2320;
+    --ink-2: #3c4741;
+    --muted: #6d756a;
+    --line: #e4e1d6;
+    --line-strong: #d5d1c4;
+    --green: #2e6a4e;
+    --green-deep: #224f3a;
+    --green-soft: #e9f1ea;
+    --gold: #a2792d;
+    --gold-soft: #f7efdf;
+    --red: #a25540;
+    --red-soft: #f9ece7;
+    --radius: 14px;
+    --shadow: 0 12px 30px rgba(31, 45, 38, .07);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.7 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; }
+  .container { width: min(1040px, calc(100% - 44px)); margin-inline: auto; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  .skip-link { position: absolute; left: -999px; top: 8px; padding: 8px 14px; background: var(--green); color: #fff; border-radius: 8px; z-index: 99; }
+  .skip-link:focus { left: 12px; }
+
+  /* 头部 */
+  .site-header { position: sticky; top: 0; z-index: 30; background: rgba(245, 244, 238, .92); border-bottom: 1px solid var(--line); backdrop-filter: blur(12px); }
+  .header-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; }
+  .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+  .brand-mark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: var(--green); color: #fff; font-size: 12px; font-weight: 700; letter-spacing: .02em; }
+  .brand-title { font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
+  .brand-caption { margin-left: 8px; padding-left: 10px; border-left: 1px solid var(--line-strong); color: var(--muted); font-size: 12px; font-weight: 400; }
+  .header-nav { display: flex; align-items: center; gap: 18px; font-size: 13px; }
+  .header-nav a { color: var(--muted); text-decoration: none; }
+  .header-nav a:hover { color: var(--green-deep); }
+
+  /* 首屏 */
+  .hero { padding: 56px 0 8px; }
+  .eyebrow { margin: 0 0 14px; color: var(--green); font-size: 12px; font-weight: 700; letter-spacing: .12em; }
+  h1 { margin: 0 0 18px; font-size: clamp(30px, 4.6vw, 44px); line-height: 1.25; letter-spacing: -.02em; }
+  .lede { margin: 0; max-width: 620px; color: var(--ink-2); font-size: 15.5px; }
+  .cta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 30px; }
+  .cta {
+    display: inline-flex; align-items: baseline; gap: 12px; padding: 15px 26px; border-radius: 12px;
+    background: var(--green); color: #fff; text-decoration: none; box-shadow: 0 10px 22px rgba(46, 106, 78, .22);
+    transition: transform .18s ease, box-shadow .18s ease, background .18s ease;
+  }
+  .cta:hover { background: var(--green-deep); transform: translateY(-2px); box-shadow: 0 14px 26px rgba(34, 79, 58, .26); }
+  .cta-main { font-size: 18px; font-weight: 700; letter-spacing: .01em; }
+  .cta-sub { font-size: 12.5px; opacity: .82; }
+  .cta-note { color: var(--muted); font-size: 12.5px; }
+
+  /* 进度条 */
+  .progress-card { display: flex; align-items: center; gap: 18px; margin-top: 34px; padding: 16px 20px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+  .progress-card .label { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+  .track { flex: 1; height: 6px; border-radius: 999px; background: var(--green-soft); overflow: hidden; }
+  .track > i { display: block; height: 100%; width: 0; background: var(--green); transition: width .3s ease; }
+  .progress-card .value { font-size: 12.5px; color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+  /* 目录 */
+  .catalog { padding: 44px 0 10px; }
+  .catalog-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px; padding-bottom: 14px; }
+  .catalog-head h2 { margin: 0; font-size: 20px; letter-spacing: -.01em; }
+  .catalog-head p { margin: 4px 0 0; color: var(--muted); font-size: 12.5px; }
+  .search { display: flex; align-items: center; gap: 8px; padding: 0 12px; min-width: 260px; height: 38px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); color: var(--muted); }
+  .search input { flex: 1; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: 13.5px; }
+  .search:focus-within { border-color: var(--green); box-shadow: 0 0 0 3px rgba(46, 106, 78, .12); }
+
+  .subject { margin-bottom: 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+  .subject > summary { display: flex; align-items: center; gap: 12px; padding: 16px 18px; cursor: pointer; list-style: none; }
+  .subject > summary::-webkit-details-marker { display: none; }
+  .subject > summary:hover { background: var(--surface-2); }
+  .subject-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex: none; }
+  .subject-name { font-size: 16px; font-weight: 700; }
+  .subject-meta { margin-left: auto; color: var(--muted); font-size: 12.5px; }
+  .caret { width: 8px; height: 8px; border-right: 1.6px solid var(--muted); border-bottom: 1.6px solid var(--muted); transform: rotate(45deg); transition: transform .18s ease; margin-right: 2px; flex: none; }
+  .subject[open] > summary .caret { transform: rotate(-135deg); }
+  .subject-body { padding: 0 18px 14px; }
+
+  .chapter { border-top: 1px solid var(--line); }
+  .chapter > summary { display: flex; align-items: center; gap: 10px; padding: 12px 0; cursor: pointer; list-style: none; }
+  .chapter > summary::-webkit-details-marker { display: none; }
+  .chapter-title { font-size: 13.5px; font-weight: 650; color: var(--ink-2); }
+  .chapter-count { color: var(--muted); font-size: 12px; }
+  .chapter .caret { width: 7px; height: 7px; }
+  .chapter[open] > summary .caret { transform: rotate(-135deg); }
+
+  .point { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 16px; align-items: center; padding: 11px 0 11px 18px; border-top: 1px dashed var(--line); }
+  .point:first-of-type { border-top: 0; }
+  .point-main { min-width: 0; }
+  .point-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
+  .heat { padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+  .heat.hot { background: var(--red-soft); color: var(--red); }
+  .heat.mid { background: var(--gold-soft); color: var(--gold); }
+  .heat.low { background: #eff1ee; color: var(--muted); }
+  .point-how { margin: 3px 0 0; color: var(--muted); font-size: 12.5px; }
+  .point-actions { display: flex; align-items: center; gap: 8px; }
+  .demo-btn { padding: 6px 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: var(--green-deep); font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .demo-btn:hover { border-color: var(--green); background: var(--green-soft); }
+  .no-demo { color: #9aa096; font-size: 12px; white-space: nowrap; }
+
+  .empty { padding: 40px 0; text-align: center; color: var(--muted); font-size: 13.5px; }
+  .more { display: flex; flex-wrap: wrap; gap: 18px; margin: 26px 0 0; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12.5px; }
+  .more a { color: var(--green-deep); text-decoration: none; }
+  .more a:hover { text-decoration: underline; }
+
+  footer { margin: 40px 0 48px; color: var(--muted); font-size: 12px; }
+  footer a { color: var(--green-deep); text-decoration: none; }
+
+  /* 演示弹层 */
+  .modal { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 24px; }
+  .modal[hidden] { display: none; }
+  .modal-backdrop { position: absolute; inset: 0; background: rgba(24, 32, 28, .55); backdrop-filter: blur(2px); }
+  .modal-panel { position: relative; width: min(1080px, 100%); height: min(78vh, 760px); display: flex; flex-direction: column; border-radius: 16px; background: var(--surface); box-shadow: var(--shadow); overflow: hidden; }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .modal-head h3 { margin: 0; font-size: 15px; }
+  .modal-tools { display: flex; align-items: center; gap: 12px; font-size: 12.5px; }
+  .modal-tools a { color: var(--green-deep); text-decoration: none; }
+  .modal-tools select { padding: 4px 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); font: inherit; font-size: 12.5px; }
+  .modal-close { width: 30px; height: 30px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: var(--ink-2); font-size: 16px; line-height: 1; cursor: pointer; }
+  #modalFrame { flex: 1; width: 100%; border: 0; background: #fff; }
+
+  @media (max-width: 760px) {
+    .header-nav .nav-secondary { display: none; }
+    .hero { padding: 34px 0 4px; }
+    .cta { width: 100%; justify-content: center; }
+    .progress-card { flex-wrap: wrap; gap: 8px 14px; padding: 14px 16px; }
+    .progress-card .value { margin-left: auto; }
+    .track { order: 3; width: 100%; flex: 1 1 100%; }
+    .point { grid-template-columns: 1fr; padding-left: 10px; }
+    .point-actions { justify-content: flex-start; }
+    .modal { padding: 12px; }
+    .modal-panel { height: 82vh; }
+  }
+</style>
+</head>
+<body>
+  <a class="skip-link" href="#catalog">跳到知识点目录</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="./" aria-label="408 学习台首页">
+        <span class="brand-mark">408</span><span class="brand-title">学习台<span class="brand-caption">考研计算机</span></span>
+      </a>
+      <nav class="header-nav" aria-label="主导航">
+        <a class="nav-secondary" href="#catalog">知识点目录</a>
+        <a class="nav-secondary" href="考研/演示/index.html">交互演示</a>
+        <a href="https://github.com/ash-enveil/cs408-interactive-demos" target="_blank" rel="noopener">GitHub ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <section class="hero container">
+      <p class="eyebrow">408 备考学习台</p>
+      <h1>目录理清，题一个入口刷。</h1>
+      <p class="lede">按科目、章节、考点逐层展开，31 个交互演示挂在对应考点上；题目只留一个入口，进去按真题、课本题、精选题自由切换。</p>
+      <div class="cta-row">
+        <a class="cta" id="startPractice" href="考研/演示/27-408选择题自测.html">
+          <span class="cta-main">刷全部题</span>
+          <span class="cta-sub">2006 道 · 可选真题 / 课本题 / 精选题</span>
+        </a>
+        <span class="cta-note" id="ctaNote">无需登录，进度存在本机</span>
+      </div>
+    </section>
+
+    <section class="container" aria-label="学习进度">
+      <div class="progress-card">
+        <p class="label" style="margin:0">我的进度</p>
+        <div class="track" role="progressbar" aria-label="题目完成进度" aria-valuemin="0" aria-valuemax="2006" aria-valuenow="0" id="studyProgress"><i id="studyProgressBar"></i></div>
+        <span class="value" id="studySummary">还没有开始</span>
+      </div>
+    </section>
+
+    <section class="catalog container" id="catalog" aria-labelledby="catalogTitle">
+      <div class="catalog-head">
+        <div>
+          <h2 id="catalogTitle">知识点目录</h2>
+          <p id="catalogNote">4 门科目 · 32 个考点 · 22 个已配演示</p>
+        </div>
+        <label class="search">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
+          <span class="sr-only">搜索考点</span>
+          <input id="search" type="search" autocomplete="off" placeholder="搜索考点或考法，如 Cache / PV / KMP">
+        </label>
+      </div>
+      <div id="catalogList"></div>
+      <p class="empty" id="empty" role="status" hidden>没有匹配的考点，换个关键词试试。</p>
+      <div class="more">
+        <span>更多：</span>
+        <a href="考研/演示/29-408真题专练.html">真题专练 86 道</a>
+        <a href="考研/演示/28-408题库与考点可视化.html">题库与考点总览</a>
+        <a href="考研/演示/index.html">全部 31 个交互演示</a>
+        <a href="README.md">仓库说明</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="container">
+    <p style="margin:0">408 学习台 · 题目与解析来自开源题库，作答与收藏只保存在当前浏览器。<a href="#main">回到顶部 ↑</a></p>
+  </footer>
+
+  <div class="modal" id="demoModal" hidden>
+    <div class="modal-backdrop" data-close="1"></div>
+    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-head">
+        <div><h3 id="modalTitle">演示</h3></div>
+        <div class="modal-tools">
+          <select id="modalSelect" aria-label="切换相关演示" hidden></select>
+          <a id="modalOpen" href="#" target="_blank" rel="noopener">新窗口打开 ↗</a>
+          <button class="modal-close" id="modalClose" type="button" aria-label="关闭预览">×</button>
+        </div>
+      </div>
+      <iframe id="modalFrame" title="交互演示预览" loading="lazy"></iframe>
+    </div>
+  </div>
+
+<script>
+  const SUBJECTS = ["数据结构", "计算机组成原理", "操作系统", "计算机网络"];
+  const CHAPTER_ORDER = {
+    "数据结构": ["线性表", "栈、队列与数组", "串", "树与二叉树", "图", "查找", "排序"],
+    "计算机组成原理": ["数据的表示与运算", "存储系统", "指令系统", "CPU 与流水线", "总线与 I/O"],
+    "操作系统": ["操作系统概述", "进程与线程", "内存管理", "文件与磁盘"],
+    "计算机网络": ["物理层", "数据链路层", "网络层", "传输层", "应用层"]
+  };
+  const demos = [
+    [1, "排序算法可视化", "数据结构", "比较与交换过程、复杂度对照", "01-排序算法可视化.html"],
+    [2, "二叉树遍历可视化", "数据结构", "前中后序与层次遍历的走位", "02-二叉树遍历可视化.html"],
+    [3, "TCP 三次握手与四次挥手", "计算机网络", "状态迁移与报文交换顺序", "03-TCP三次握手四次挥手.html"],
+    [4, "子网划分计算器", "计算机网络", "掩码、网段与可用主机数", "04-子网划分计算器.html"],
+    [5, "Cache 三种映射方式", "计算机组成原理", "直接、全相联与组相联的地址拆分", "05-Cache三种映射方式.html"],
+    [6, "页面置换算法", "操作系统", "OPT / FIFO / LRU 缺页对比", "06-页面置换算法.html"],
+    [7, "Dijkstra 最短路径", "计算机网络", "逐轮松弛与最短路径树", "07-Dijkstra最短路径.html"],
+    [8, "IEEE754 浮点数", "计算机组成原理", "符号、阶码、尾数的位级拆解", "08-IEEE754浮点数.html"],
+    [9, "PV 操作与同步问题", "操作系统", "信号量视角的生产者消费者", "09-PV操作与同步问题.html"],
+    [10, "进程状态转换", "操作系统", "就绪、运行、阻塞的迁移条件", "10-进程状态转换.html"],
+    [11, "处理机调度算法", "操作系统", "FCFS / SJF / HRRN 甘特图对比", "11-处理机调度算法.html"],
+    [12, "哈夫曼树构建", "数据结构", "合并过程与编码长度计算", "12-哈夫曼树构建.html"],
+    [13, "拓扑排序与关键路径", "数据结构", "入度消解与最早最迟时间", "13-拓扑排序与关键路径.html"],
+    [14, "AVL 四种旋转", "数据结构", "LL / RR / LR / RL 的调整过程", "14-AVL四种旋转.html"],
+    [15, "指令流水线冒险", "计算机组成原理", "结构、数据、控制冲突与停顿", "15-指令流水线冒险.html"],
+    [16, "滑动窗口协议", "计算机网络", "发送窗口滑动与确认回退", "16-滑动窗口协议.html"],
+    [17, "CRC 循环冗余校验", "计算机网络", "模 2 除法求余与校验", "17-CRC循环冗余校验.html"],
+    [18, "磁盘调度算法", "操作系统", "FCFS / SSTF / SCAN 寻道对比", "18-磁盘调度算法.html"],
+    [19, "银行家算法", "操作系统", "安全性检查与资源分配推演", "19-银行家算法.html"],
+    [20, "B+ 树插入删除", "数据结构", "分裂、合并与索引层变化", "20-B+树插入删除.html"],
+    [21, "HTTP 请求完整流程", "计算机网络", "从 URL 到响应的全过程", "21-HTTP请求完整流程.html"],
+    [22, "DNS 解析过程", "计算机网络", "递归与迭代查询路径", "22-DNS解析过程.html"],
+    [23, "红黑树插入删除", "数据结构", "变色与旋转的修复过程", "23-红黑树插入删除.html"],
+    [24, "KMP 字符串匹配", "数据结构", "next 数组与失配跳转", "24-KMP字符串匹配.html"],
+    [25, "HTTPS / TLS 握手过程", "计算机网络", "证书校验与密钥协商", "25-HTTPS_TLS握手过程.html"],
+    [26, "并查集操作", "数据结构", "路径压缩与按秩合并", "26-并查集操作.html"],
+    [28, "408 题库与考点可视化", "综合", "全库题量与考点热度分布", "28-408题库与考点可视化.html"],
+    [30, "线性表操作可视化", "数据结构", "顺序表移动、链表指针改写", "30-线性表操作可视化.html"],
+    [31, "栈与队列可视化", "数据结构", "顺序栈、循环队列与中缀转后缀", "31-栈与队列可视化.html"]
+  ].map(([id, title, category, description, file]) => ({ id, title, category, description, file }));
+  const DEMOS_BY_ID = new Map(demos.map(item => [item.id, item]));
+    /* EXAM-DATA-START */
+    const EXAM_POINTS = [
+      {"s": "数据结构", "c": "树与二叉树", "p": "二叉树遍历（递归/非递归/层次/线索）", "h": "高频", "how": "遍历序列互推、线索树找前驱后继", "type": "选择 + 大题", "d": [2]},
+      {"s": "数据结构", "c": "图", "p": "图（遍历/最短路径/最小生成树/拓扑/关键路径）", "h": "高频", "how": "算法手写、手算过程、复杂度", "type": "选择 + 大题", "d": [7, 13]},
+      {"s": "数据结构", "c": "查找", "p": "查找（折半/BST/AVL/哈希）", "h": "高频", "how": "判定树 ASL、旋转调整、哈希冲突与 ASL", "type": "选择 + 大题", "d": [14]},
+      {"s": "数据结构", "c": "排序", "p": "排序（快排/堆/归并/基数）", "h": "高频", "how": "手写代码、一趟过程、复杂度与稳定性", "type": "选择 + 大题", "d": [1]},
+      {"s": "数据结构", "c": "栈、队列与数组", "p": "栈与队列（含循环队列）", "h": "中频", "how": "出栈序列合法性、表达式求值、循环队列判空判满", "type": "选择", "d": [31]},
+      {"s": "数据结构", "c": "线性表", "p": "线性表（链表操作）", "h": "中频", "how": "逆置/删除/合并、快慢指针", "type": "选择 + 偶考大题", "d": [30]},
+      {"s": "数据结构", "c": "串", "p": "串与 KMP", "h": "中频", "how": "next/nextval 手算、匹配过程", "type": "选择", "d": [24]},
+      {"s": "数据结构", "c": "树与二叉树", "p": "树的性质与存储、并查集", "h": "中频", "how": "性质计算（结点数/深度/度数）、并查集操作", "type": "选择", "d": [26]},
+      {"s": "数据结构", "c": "栈、队列与数组", "p": "数组与矩阵压缩存储", "h": "低频", "how": "地址计算、对称/三角/稀疏矩阵", "type": "选择", "d": []},
+      {"s": "计算机组成原理", "c": "存储系统", "p": "Cache 计算（映射/命中率/位数）", "h": "高频", "how": "三种映射方式、有效位/tag/组号位数、平均访存时间", "type": "选择 + 大题", "d": [5]},
+      {"s": "计算机组成原理", "c": "CPU 与流水线", "p": "指令流水线（冲突/加速比/瓶颈）", "h": "高频", "how": "结构/数据/控制冲突、流水线性能计算", "type": "选择 + 大题", "d": [15]},
+      {"s": "计算机组成原理", "c": "数据的表示与运算", "p": "数的表示与运算（补码/移码/浮点）", "h": "高频", "how": "补码运算、溢出判断、IEEE754 转换、定点/浮点比较", "type": "选择 + 大题", "d": [8]},
+      {"s": "计算机组成原理", "c": "指令系统", "p": "指令系统（格式/寻址方式）", "h": "中频", "how": "指令格式设计、寻址方式计算有效地址", "type": "选择", "d": []},
+      {"s": "计算机组成原理", "c": "存储系统", "p": "存储器层次（DRAM/SRAM/ROM）", "h": "中频", "how": "存储芯片扩展、地址译码、刷新", "type": "选择", "d": [5]},
+      {"s": "计算机组成原理", "c": "总线与 I/O", "p": "总线（仲裁/定时/标准）", "h": "低频", "how": "总线带宽计算、仲裁方式对比", "type": "选择", "d": []},
+      {"s": "计算机组成原理", "c": "总线与 I/O", "p": "输入输出系统（中断/DMA）", "h": "中频", "how": "中断处理流程、DMA 与程序查询对比", "type": "选择 + 偶考大题", "d": []},
+      {"s": "计算机组成原理", "c": "CPU 与流水线", "p": "CPU 结构（数据通路/控制器）", "h": "中频", "how": "指令执行流程、硬布线/微程序对比", "type": "选择", "d": []},
+      {"s": "操作系统", "c": "进程与线程", "p": "进程同步与 PV 操作", "h": "高频", "how": "生产者消费者/读者写者等大题、信号量设置", "type": "选择 + 大题", "d": [9]},
+      {"s": "操作系统", "c": "内存管理", "p": "内存管理（分页/分段/段页/虚存）", "h": "高频", "how": "地址转换、页表项/页表大小计算、快表", "type": "选择 + 大题", "d": [6]},
+      {"s": "操作系统", "c": "内存管理", "p": "页面置换算法", "h": "高频", "how": "OPT/FIFO/LRU 手算、缺页次数、Belady 异常", "type": "选择 + 大题", "d": [6]},
+      {"s": "操作系统", "c": "进程与线程", "p": "进程调度算法", "h": "中频", "how": "FCFS/SJF/HRRN 周转时间、等待时间计算", "type": "选择", "d": [11]},
+      {"s": "操作系统", "c": "进程与线程", "p": "死锁（必要条件/银行家算法）", "h": "中频", "how": "银行家算法手算、安全性检查", "type": "选择 + 偶考大题", "d": [19]},
+      {"s": "操作系统", "c": "文件与磁盘", "p": "文件系统（目录/索引/空闲管理）", "h": "中频", "how": "索引结点/多级索引、空闲表/位示图", "type": "选择", "d": []},
+      {"s": "操作系统", "c": "文件与磁盘", "p": "磁盘调度与 IO 管理", "h": "中频", "how": "FCFS/SSTF/SCAN 寻道计算、SPOOLing", "type": "选择", "d": [18]},
+      {"s": "操作系统", "c": "操作系统概述", "p": "操作系统概述/中断", "h": "低频", "how": "系统调用、中断分类", "type": "选择", "d": []},
+      {"s": "计算机网络", "c": "传输层", "p": "TCP（三次握手/拥塞控制/可靠传输）", "h": "高频", "how": "拥塞窗口手算、序号/确认号、超时重传", "type": "选择 + 大题", "d": [3]},
+      {"s": "计算机网络", "c": "网络层", "p": "IP 与子网（分类/CIDR/划分子网）", "h": "高频", "how": "子网划分、CIDR 聚合、主机数计算", "type": "选择 + 大题", "d": [4]},
+      {"s": "计算机网络", "c": "数据链路层", "p": "数据链路层（帧/CRC/CSMA-CD）", "h": "中频", "how": "CRC 校验、CSMA-CD 最短帧长、差错控制", "type": "选择", "d": [17]},
+      {"s": "计算机网络", "c": "网络层", "p": "路由协议（RIP/OSPF/BGP）", "h": "中频", "how": "距离向量表更新、协议对比", "type": "选择", "d": []},
+      {"s": "计算机网络", "c": "应用层", "p": "应用层协议（HTTP/DNS/FTP）", "h": "中频", "how": "HTTP 报文/状态码、DNS 解析过程", "type": "选择", "d": [21, 22]},
+      {"s": "计算机网络", "c": "物理层", "p": "物理层与传输介质", "h": "低频", "how": "编码方式、带宽与速率", "type": "选择", "d": []},
+      {"s": "计算机网络", "c": "数据链路层", "p": "网络设备（交换机/路由器）", "h": "低频", "how": "设备层级、转发行为对比", "type": "选择", "d": []},
+    ];
+    /* EXAM-DATA-END */
+
+  const $ = id => document.getElementById(id);
+  const demoUrl = item => `考研/演示/${encodeURIComponent(item.file)}`;
+  let keyword = "";
+
+  function readStudy() {
+    try {
+      const saved = JSON.parse(localStorage.getItem("cs408-exam-v1") || "{}") || {};
+      const answers = saved.answers && typeof saved.answers === "object" ? saved.answers : {};
+      const done = Object.keys(answers).filter(id => /^[A-D]$/.test(answers[id])).length;
+      $("studySummary").textContent = done ? `已练 ${done} 题 · 记录只在本机` : "还没有开始";
+      $("studyProgressBar").style.width = `${Math.min(done / 60 * 100, 100)}%`;
+      $("studyProgress").setAttribute("aria-valuenow", String(done));
+      if (done) $("ctaNote").textContent = `上次练了 ${done} 题，继续即可`;
+    } catch (error) { /* 隐私模式禁用存储时保持默认文案 */ }
+  }
+
+  function chapterList(subject) {
+    const order = CHAPTER_ORDER[subject] || [];
+    const seen = [...new Set(EXAM_POINTS.filter(item => item.s === subject).map(item => item.c))];
+    return [...order.filter(name => seen.includes(name)), ...seen.filter(name => !order.includes(name))];
+  }
+
+  function pointRow(item) {
+    const demosForPoint = (item.d || []).map(id => DEMOS_BY_ID.get(id)).filter(Boolean);
+    const action = demosForPoint.length
+      ? `<button class="demo-btn" type="button" data-demo="${demosForPoint.map(d => d.id).join(",")}">▷ 看演示${demosForPoint.length > 1 ? ` · ${demosForPoint.length}` : ""}</button>`
+      : `<span class="no-demo">暂无演示</span>`;
+    const heatClass = item.h === "高频" ? "hot" : item.h === "中频" ? "mid" : "low";
+    const label = demosForPoint.map(d => d.title).join(" / ");
+    return `<div class="point" data-text="${(item.p + " " + item.how + " " + label).toLowerCase()}">
+      <div class="point-main">
+        <div class="point-title"><span>${item.p}</span><span class="heat ${heatClass}">${item.h}</span></div>
+        <p class="point-how">${item.how}</p>
+      </div>
+      <div class="point-actions">${action}</div>
+    </div>`;
+  }
+
+  function renderCatalog() {
+    const kw = keyword.trim().toLowerCase();
+    let shown = 0;
+    $("catalogList").innerHTML = SUBJECTS.map(subject => {
+      const points = EXAM_POINTS.filter(item => item.s === subject);
+      if (!points.length) return "";
+      const chapters = chapterList(subject).map(chapter => {
+        const rows = points.filter(item => item.c === chapter);
+        if (!rows.length) return "";
+        const visible = rows.filter(item => !kw || (item.p + item.how).toLowerCase().includes(kw));
+        if (!visible.length) return "";
+        shown += visible.length;
+        return `<details class="chapter" open><summary><span class="caret"></span><span class="chapter-title">${chapter}</span><span class="chapter-count">${rows.length} 个考点</span></summary>${visible.map(pointRow).join("")}</details>`;
+      }).join("");
+      if (!chapters) return "";
+      const matched = points.filter(item => !kw || (item.p + item.how).toLowerCase().includes(kw)).length;
+      return `<details class="subject" open><summary><span class="subject-dot"></span><span class="subject-name">${subject}</span><span class="subject-meta">${matched} 个考点</span><span class="caret"></span></summary><div class="subject-body">${chapters}</div></details>`;
+    }).join("");
+    $("empty").hidden = shown > 0;
+    const withDemo = EXAM_POINTS.filter(item => (item.d || []).length).length;
+    $("catalogNote").textContent = kw
+      ? `匹配 ${shown} 个考点`
+      : `4 门科目 · ${EXAM_POINTS.length} 个考点 · ${withDemo} 个已配演示`;
+  }
+
+  let modalIds = [], modalReturnFocus = null;
+  function openDemo(ids, trigger) {
+    modalIds = ids;
+    modalReturnFocus = trigger || null;
+    const first = DEMOS_BY_ID.get(modalIds[0]);
+    if (!first) return;
+    const select = $("modalSelect");
+    select.innerHTML = modalIds.map(id => {
+      const demo = DEMOS_BY_ID.get(id);
+      return `<option value="${id}">${demo ? demo.title : id}</option>`;
+    }).join("");
+    select.hidden = modalIds.length < 2;
+    $("modalTitle").textContent = first.title;
+    $("modalFrame").src = demoUrl(first);
+    $("modalOpen").href = demoUrl(first);
+    $("demoModal").hidden = false;
+    document.body.style.overflow = "hidden";
+    $("modalClose").focus();
+  }
+  function closeDemo() {
+    $("demoModal").hidden = true;
+    $("modalFrame").src = "about:blank";
+    document.body.style.overflow = "";
+    modalReturnFocus?.focus();
+  }
+
+  document.addEventListener("click", event => {
+    const demoButton = event.target.closest("[data-demo]");
+    if (demoButton) { openDemo(demoButton.dataset.demo.split(",").map(Number), demoButton); return; }
+    if (event.target.closest("[data-close]") || event.target.id === "modalClose") { closeDemo(); }
+  });
+  $("modalSelect").addEventListener("change", event => {
+    const demo = DEMOS_BY_ID.get(Number(event.target.value));
+    if (!demo) return;
+    $("modalTitle").textContent = demo.title;
+    $("modalFrame").src = demoUrl(demo);
+    $("modalOpen").href = demoUrl(demo);
+  });
+  document.addEventListener("keydown", event => {
+    const modal = $("demoModal");
+    if (event.key === "Escape" && !modal.hidden) { closeDemo(); return; }
+    if (!modal.hidden) {
+      if (event.key === "Tab") {
+        const items = [...modal.querySelectorAll("button, select, a[href]")].filter(el => !el.hidden);
+        const first = items[0], last = items.at(-1);
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      }
+      return;
+    }
+    if (event.key === "/" && !event.target.matches("input, textarea")) { event.preventDefault(); $("search").focus(); }
+  });
+
+  $("search").addEventListener("input", event => { keyword = event.target.value; renderCatalog(); });
+
+  readStudy();
+  renderCatalog();
+</script>
+</body>
+</html>

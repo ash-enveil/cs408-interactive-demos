@@ -1,0 +1,32 @@
+{
+  "$comment": "随仓库分发的第三方库。升级时替换文件并同步版本、来源与 sha256，python3 check.py --site 会校验。",
+  "libraries": [
+    {
+      "name": "vue",
+      "version": "3.5.47",
+      "file": "vue.global.prod.js",
+      "license": "MIT",
+      "notice": "LICENSE-vue.txt",
+      "source": "https://cdn.jsdelivr.net/npm/vue@3.5.47/dist/vue.global.prod.js",
+      "sha256": "1b419f3d6630a59dedf1151e1f391cdb368fbf54eb1e0d6fac6a7261e948e96f"
+    },
+    {
+      "name": "d3",
+      "version": "7.9.2",
+      "file": "d3.min.js",
+      "license": "ISC",
+      "notice": "LICENSE-d3.txt",
+      "source": "https://cdn.jsdelivr.net/npm/d3@7.9.2/dist/d3.min.js",
+      "sha256": "912111098ea99503a6f4967361d2bbdc9dbf58cf9c678c8e27e5b02d1a07f0c1"
+    },
+    {
+      "name": "chart.js",
+      "version": "4.6.3",
+      "file": "chart.umd.js",
+      "license": "MIT",
+      "notice": "LICENSE-chart.js.md",
+      "source": "https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.js",
+      "sha256": "7d1d695f6f0837c5e13dbda1b4935096bd75dd5de766104b0585a41dce46a67b"
+    }
+  ]
+}
